@@ -9,8 +9,33 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from homing.records import Message
+from homing.records import Attachment, AttachmentKind, Message
 from homing.store.db import connect
+
+
+def _message_from_row(row: sqlite3.Row) -> Message:
+    attachments = tuple(
+        Attachment(
+            filename=a.get("filename"),
+            kind=AttachmentKind(a.get("kind", "other")),
+            included=bool(a.get("included")),
+            location=a.get("location"),
+            display_name=a.get("display_name"),
+        )
+        for a in json.loads(row["attachments"])
+    )
+    return Message(
+        id=row["id"],
+        source=row["source"],
+        channel=row["channel"],
+        sender=row["sender"],
+        sent_at=datetime.fromisoformat(row["sent_at"].replace("Z", "+00:00")),
+        text=row["text"],
+        attachments=attachments,
+        is_system=bool(row["is_system"]),
+        is_deleted=bool(row["is_deleted"]),
+        is_edited=bool(row["is_edited"]),
+    )
 
 
 def iso(moment: datetime) -> str:
@@ -60,6 +85,19 @@ class Store:
 
     def message_count(self) -> int:
         return self._conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+
+    def messages(self, channel: str | None = None) -> list[Message]:
+        """Stored messages in time order, optionally for one channel."""
+        sql = "SELECT * FROM messages"
+        params: tuple = ()
+        if channel is not None:
+            sql += " WHERE channel = ?"
+            params = (channel,)
+        rows = self._conn.execute(sql + " ORDER BY sent_at, channel", params).fetchall()
+        return [_message_from_row(row) for row in rows]
+
+    def channels(self) -> list[str]:
+        return [row[0] for row in self._conn.execute("SELECT DISTINCT channel FROM messages ORDER BY channel")]
 
     # Runs
 

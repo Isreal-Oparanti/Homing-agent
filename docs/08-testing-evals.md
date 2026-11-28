@@ -30,10 +30,12 @@ Run everything with `uv run pytest`. It must stay under 10 seconds.
 
 ### E1 · The sorter (slice S2)
 
-1. Take 200 real messages from the exports, spread across the three groups and over time, names and numbers masked.
-2. Sort them with Ember and with Spark.
-3. Isreal grades every label as right or wrong, in a sheet that shows the masked message, the label and the quote.
-4. Report, per model: accuracy for each kind, **missed deadlines** (the costly error), false deadlines, dropped quotes, tokens and seconds.
+1. **Sample** (`scripts/eval_sort.py`): 10 windows of 20 consecutive messages, the way the live agent sees them, all from the last 12 months and spread across the groups.
+   - 7 windows are centred on a message with deadline, change or notes words. A purely random sample would hold almost no deadlines, since only about 1 in 115 messages is one.
+   - 3 windows are random, to catch deadlines that keywords miss.
+2. **Sort** each window with Ember and with Spark, through the real gateway, with names and numbers masked.
+3. **Grade:** the sheet (`.homing/evals/sort-eval-<run>.csv`, git-ignored, masked) shows each message and both labels. Where the models agree, `RIGHT_KIND` is pre-filled with their answer. Isreal checks every row, corrects wrong ones, and fills in the blanks where they disagree. Pre-filling saves time but can anchor the grader. So deadline and change rows get a second look.
+4. **Score** (`scripts/score_sort_eval.py`): per model, accuracy overall and per kind, **real deadlines or changes missed** (the costly error), false deadlines, and the missed rows. Tokens, seconds and quotes found are in the run's `.summary.json`.
 
 **Pass mark:** no more than 1 in 10 real deadlines or changes missed. **(set before looking, 28 Nov)**
 

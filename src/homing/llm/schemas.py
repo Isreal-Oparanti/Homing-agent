@@ -9,6 +9,58 @@ from __future__ import annotations
 
 from typing import Any
 
+KINDS = ["material", "deadline", "change", "class_update", "detail", "noise"]
+BASES = ["first_hand", "passed_on", "document", "unknown"]
+DIRECTIONS = ["more_work", "less_work", "neutral"]
+
+SORT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "n": {"type": "integer"},
+                    "kind": {"type": "string", "enum": KINDS},
+                    "course": {"type": "string"},
+                    "quote": {"type": "string"},
+                    "due_text": {"type": "string"},
+                    "basis": {"type": "string", "enum": BASES},
+                    "direction": {"type": "string", "enum": DIRECTIONS},
+                },
+                "required": ["n", "kind", "course", "quote", "due_text", "basis", "direction"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["items"],
+    "additionalProperties": False,
+}
+
+TIMETABLE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "classes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "day": {"type": "string"},
+                    "start": {"type": "string"},
+                    "end": {"type": "string"},
+                    "course": {"type": "string"},
+                    "venue": {"type": "string"},
+                },
+                "required": ["day", "start", "end", "course", "venue"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["classes"],
+    "additionalProperties": False,
+}
+
 _TYPES: dict[str, tuple[type, ...]] = {
     "object": (dict,),
     "array": (list,),
