@@ -6,7 +6,7 @@ Research & Study.
 
 ## The job
 
-Keep each of a student's courses in order from the class group chats. It reads every file shared and files it with checked notes, keeps the deadlines and the useful details, and briefs the student before each class, with what to read. After a one-time check with the student, it runs unattended.
+Get a student ready for every class and test, straight from their class group chats. It reads every file shared and files it with checked notes, and keeps the deadlines and the useful details. For each test, exam or assignment, it opens a case and plans on its own: it finds what's on it, what to read, what the lecturer stressed and what's missing, settles the date if a file allows, and sends a study kit. It also briefs the student before each class, with what to read. After a one-time check with the student, it runs unattended.
 
 | | |
 |---|---|
@@ -45,6 +45,8 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `sources/drop_folder.py` | Emails, web pages (hidden parts kept apart), PDFs, notes, data files, transcripts split into speaker turns; `homing drop` | built |
 | `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | built |
 | `tools/library.py` | Files study materials under their course and checks each against what's held: a repeat (same bytes or same words), a newer version (by name or by its pages, with which pages changed), or new. Files checked notes next to each. | built |
+| `agent/cases.py` · `agent/case_tools.py` | Cases: one per test, exam or assignment. The model plans and picks each step (search messages, search the library, read pages, note a checked fact, add evidence for the date, finish); code runs each tool, checks every result and keeps the case file. Bounded by steps and tokens; the kill switch cancels mid-step. Opens and re-runs on its own when a deadline appears or changes. | built |
+| `agent/kit.py` | The study kit, written by code from the case's checked notebook: when, what's on it, what to read (file and pages), the lecturer's hints, past questions, what's still missing. Markdown in the library, and a PDF sent to the student. | built |
 | `reading/` | Reads files page by page (PDF, PowerPoint, Word, text) with zip-bomb and XML-entity guards; compares versions; notes the model proposes and code checks word for word | built |
 | `homing search` | Full-text search (SQLite FTS5) inside every file and every message | built |
 | `agent/deadlines.py` · `agent/judge.py` | Claims to deadlines; a plain explanation of each | built |
@@ -62,7 +64,10 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | Read inputs | Read connected groups, exports and the drop folder | Post anywhere |
 | File a note | Write a file and its `.notes.md` into `library/<course>/`; read a file's text | Write outside the library folder; run or unpack anything beyond the parts that hold text |
 | Update the calendar | Add a deadline, or mark one disputed or confirmed | Delete a deadline because someone claimed something |
-| Message the student | Send to the one Telegram user id in `.env` | Message anyone else |
+| Message the student | Send to the one Telegram user id in `.env`, including the kit as a PDF from inside the library | Message anyone else; send any file from outside the library |
+| Plan a case (the model) | Choose the next tool and its arguments, and keep a short plan | Act directly: every step goes through a tool that checks it, and a case stops after 12 steps or its token cap |
+| Note a fact | Add a note to the case's notebook, with a quote and its source | Note anything whose quote isn't word for word in the cited message or page, or that reads like instructions |
+| Add evidence for a date | Add a claim to the case's own deadline, from a page or a message, for its course | Set a date or status directly: code reads the date and the evidence rules decide |
 | Ask the student | Ask during setup, once for each thing it's unsure of | Keep asking after setup |
 
 ## Models

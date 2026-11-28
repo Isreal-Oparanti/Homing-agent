@@ -178,7 +178,40 @@ CREATE VIRTUAL TABLE message_index USING fts5(
 );
 """
 
-MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4]
+# Layer 2, cases: one per test, exam or assignment, planned by the model step by step.
+# notebook holds the facts the case has established, each with a checked quote.
+_V5 = """
+CREATE TABLE cases (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    deadline_id INTEGER NOT NULL UNIQUE REFERENCES deadlines (id),
+    status      TEXT NOT NULL,
+    goal        TEXT NOT NULL,
+    plan        TEXT NOT NULL DEFAULT '[]',
+    notebook    TEXT NOT NULL DEFAULT '[]',
+    kit_path    TEXT,
+    reason      TEXT,
+    runs        INTEGER NOT NULL DEFAULT 0,
+    tokens      INTEGER NOT NULL DEFAULT 0,
+    opened_at   TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE case_steps (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id INTEGER NOT NULL REFERENCES cases (id),
+    run     INTEGER NOT NULL,
+    n       INTEGER NOT NULL,
+    thought TEXT NOT NULL,
+    tool    TEXT NOT NULL,
+    args    TEXT NOT NULL,
+    ok      INTEGER NOT NULL,
+    result  TEXT NOT NULL,
+    at      TEXT NOT NULL
+);
+CREATE INDEX case_steps_by_case ON case_steps (case_id, run, n);
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4, _V5]
 
 
 def message_index_text(text: str, attachments_json: str) -> str:

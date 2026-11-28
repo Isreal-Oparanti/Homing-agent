@@ -23,6 +23,8 @@ Times are stored in UTC as ISO 8601 text. The original words are always kept bes
 | `materials` | `id`, `course`, `sha256`, `display_name`, `path`, `first_message_id`, `replaces_id`, `times_posted`, `added_at`, `read_status`, `read_reason`, `page_unit`, `page_count`, `text_sha`, `read_flags` (JSON), `flagged_pages` (JSON), `changes` (JSON) | Unique on `sha256`. A repeat post adds to `times_posted`. `added_at` is the agent's clock, so a replayed file arrives at its replayed time (migration 2). `read_status` is `read`, `no_text`, `not_read`, `unreadable` or `refused`, with `read_reason` in plain words. `text_sha` is the hash of the file's words, so a re-saved copy is a repeat. `changes` says which pages a new version added, changed or took out (migration 4). |
 | `pages` | `material_id` + `number` PK, `text` | A file's text, page by page: PDF pages, slides, Word pages, or parts of plain text (`materials.page_unit`). |
 | `notes` | `material_id` PK, `model`, `notes` (JSON: `kind`, `topics`, `key_terms`, `stressed`, `left_out`), `dropped` (JSON), `pages_read` (JSON), `written_at` | Only what passed the checks in `reading/notes.py`. `dropped` keeps every proposal thrown away, with why. |
+| `cases` | `id`, `deadline_id` (unique), `status`, `goal`, `plan` (JSON), `notebook` (JSON), `kit_path`, `reason`, `runs`, `tokens`, `opened_at`, `updated_at` | One per test, exam or assignment. `status` is `open`, `working`, `ready`, `blocked`, `failed`, `stopped` or `stale` (its deadline changed, so it runs again). Each notebook note has a `kind`, `text`, the checked `quote`, its `source` (a message id, or a file id and pages) and a `label` saying who or which file. |
+| `case_steps` | `case_id`, `run`, `n`, `thought`, `tool`, `args` (JSON), `ok`, `result`, `at` | Every step the planner took, why, and what the tool said back (as the model saw it, masked). A refused step has `ok` 0. |
 | `page_index` · `message_index` | FTS5 tables: `text` plus `material_id`/`number` or `message_id` | Full-text search over every page and every non-system message. A message's attached file names are indexed with its words. Messages stored before migration 4 are indexed once, by code, right after it runs. |
 | `deadlines` | `id`, `course`, `item`, `status`, `planning_due_at`, `settled_due_at`, `updated_at` | Never deleted. `cancelled` is a status, set only by the evidence rules. |
 | `claims` | `id`, `deadline_id`, `message_id`, `due_text`, `due_at`, `basis`, `direction`, `quote`, `weight` | Every claim stays, so the evidence can be shown and replayed. |
@@ -37,6 +39,7 @@ Times are stored in UTC as ISO 8601 text. The original words are always kept bes
 2. `materials.added_at`.
 3. Indexes on `claims` (deadline and message), `deadlines` (course and item), `deliveries` (kind and time) and `materials` (course).
 4. Reading (Layer 1): the reading columns on `materials`, the `pages` and `notes` tables, and the `page_index` and `message_index` search tables. Then a backfill indexes every stored message. On Isreal's real store (32,336 messages) the migration and backfill took about a second.
+5. Cases (Layer 2): the `cases` and `case_steps` tables. A page that backs a deadline is stored as a message with `source` `library` and id `page:<file>:<page>`, so it can be an ordinary claim. It's kept out of message search.
 
 ## Trace events
 
@@ -62,6 +65,9 @@ Each line of `traces/<run-id>.jsonl` is one event (`audit/trace.py`, **built**):
 | `guard_blocked` | A tool refused an action (wrong recipient, path outside the library, the alert cap). |
 | `delivery` · `delivery_failed` | An alert, brief or reply is sent, or failed to send (retried once, then the run carries on). |
 | `sort_failed` | The model failed on a batch. The batch is retried later, up to 3 times. |
+| `case_opened` · `case_started` | A case is opened for a deadline, or starts a run (with why, when it's running again). |
+| `case_plan` · `case_step` | The planner's plan, whenever it changes, and the one-sentence reason for each step. The step's tool call and result follow as `tool_call` and `tool_result` (or `tool_error` when code refused it), with `tool` set to `case.<name>`. |
+| `case_ready` · `case_blocked` · `case_stopped` | A case ends: the kit is written, it couldn't make progress (with why), or the kill switch stopped it mid-step. |
 | `brief_skipped` | A brief more than an hour late (the clock jumped) is skipped, not sent late. |
 | `student_command` | `/start`, `/status`, `/brief` or `/stop` from the student. |
 | `claim_unmatched` · `file_failed` · `source_error` | A claim with no course or kind of work; a file that couldn't be filed; a Telegram error. |

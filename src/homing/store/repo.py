@@ -75,8 +75,12 @@ class Store:
 
     # Messages
 
-    def add_message(self, message: Message, seen_at: datetime) -> bool:
-        """Store a message once. Returns False if it was already stored."""
+    def add_message(self, message: Message, seen_at: datetime, *, index: bool = True) -> bool:
+        """Store a message once. Returns False if it was already stored.
+
+        index=False keeps it out of message search: used for a library page stored as a
+        message so it can back a deadline claim, whose text is already in page search.
+        """
         attachments = [
             {**asdict(a), "kind": str(a.kind)} for a in message.attachments
         ]
@@ -99,7 +103,7 @@ class Store:
             ),
         )
         is_new = cursor.rowcount == 1
-        if is_new and not message.is_system and not message.is_deleted:
+        if is_new and index and not message.is_system and not message.is_deleted:
             self._conn.execute(
                 "INSERT INTO message_index (text, message_id) VALUES (?, ?)",
                 (message_index_text(message.text, json.dumps(attachments)), message.id),
@@ -118,6 +122,12 @@ class Store:
             params = (channel,)
         rows = self._conn.execute(sql + " ORDER BY sent_at, channel", params).fetchall()
         return [_message_from_row(row) for row in rows]
+
+    def senders(self) -> list[str]:
+        """Everyone who has written a message Homing holds (for masking a case file)."""
+        return [row[0] for row in self._conn.execute(
+            "SELECT DISTINCT sender FROM messages WHERE sender IS NOT NULL AND source != 'library'"
+        )]
 
     def channels(self) -> list[str]:
         return [row[0] for row in self._conn.execute("SELECT DISTINCT channel FROM messages ORDER BY channel")]
@@ -530,6 +540,49 @@ class Store:
 
     def indexed_messages(self) -> int:
         return self._conn.execute("SELECT COUNT(*) FROM message_index").fetchone()[0]
+
+    # Cases (one per test, exam or assignment) and their steps
+
+    def open_case(self, deadline_id: int, goal: str, at: datetime) -> int:
+        """The case for this deadline, opened if there isn't one yet."""
+        self._conn.execute(
+            "INSERT OR IGNORE INTO cases (deadline_id, status, goal, opened_at, updated_at) VALUES (?, 'open', ?, ?, ?)",
+            (deadline_id, goal, iso(at), iso(at)),
+        )
+        return self._conn.execute("SELECT id FROM cases WHERE deadline_id = ?", (deadline_id,)).fetchone()[0]
+
+    def case(self, case_id: int) -> sqlite3.Row | None:
+        return self._conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
+
+    def case_for_deadline(self, deadline_id: int) -> sqlite3.Row | None:
+        return self._conn.execute("SELECT * FROM cases WHERE deadline_id = ?", (deadline_id,)).fetchone()
+
+    def all_cases(self) -> list[sqlite3.Row]:
+        return self._conn.execute(
+            "SELECT c.*, d.course, d.item, d.status AS deadline_status, d.planning_due_at FROM cases c "
+            "JOIN deadlines d ON d.id = c.deadline_id ORDER BY COALESCE(d.planning_due_at, '9999'), c.id"
+        ).fetchall()
+
+    def update_case(self, case_id: int, at: datetime, **fields: Any) -> None:
+        allowed = {"status", "plan", "notebook", "kit_path", "reason", "runs", "tokens"}
+        if not fields or set(fields) - allowed:
+            raise ValueError(f"can't update case fields {sorted(set(fields) - allowed)}")
+        values = [json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else v for v in fields.values()]
+        sets = ", ".join(f"{name} = ?" for name in fields)
+        self._conn.execute(f"UPDATE cases SET {sets}, updated_at = ? WHERE id = ?", (*values, iso(at), case_id))
+
+    def add_case_step(
+        self, case_id: int, *, run: int, n: int, thought: str, tool: str, args: dict, ok: bool, result: str, at: datetime
+    ) -> None:
+        self._conn.execute(
+            "INSERT INTO case_steps (case_id, run, n, thought, tool, args, ok, result, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (case_id, run, n, thought, tool, json.dumps(args, ensure_ascii=False), int(ok), result, iso(at)),
+        )
+
+    def case_steps(self, case_id: int) -> list[sqlite3.Row]:
+        return self._conn.execute(
+            "SELECT * FROM case_steps WHERE case_id = ? ORDER BY run, n", (case_id,)
+        ).fetchall()
 
     # Runs
 

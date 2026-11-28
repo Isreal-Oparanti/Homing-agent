@@ -114,6 +114,30 @@ class DeadlineBook:
         )
         return self.recompute(deadline_id)
 
+    def add_evidence(
+        self,
+        deadline_id: int,
+        message: Message,
+        *,
+        due_text: str,
+        due_at: datetime | None,
+        basis: str,
+        direction: str,
+        quote: str,
+    ) -> tuple[bool, Change | None]:
+        """A case found evidence for its own deadline: a page of a file, or a message the sorter
+        missed. It becomes an ordinary claim, and the same evidence rules decide the status.
+        Returns (added, change); added is False when this source already backs the deadline."""
+        claim_id = self.store.add_claim(
+            deadline_id=deadline_id, message_id=message.id, due_text=due_text, due_at=due_at,
+            basis=basis, direction=direction, quote=quote,
+        )
+        if claim_id is None:
+            return False, None
+        self._emit("tool_call", f"add case evidence to deadline {deadline_id}", tool="deadlines.add_claim",
+                   deadline_id=deadline_id, message_id=message.id, due_at=due_at.isoformat() if due_at else None)
+        return True, self.recompute(deadline_id)
+
     @staticmethod
     def _open(candidates: list, message: Message):
         """The deadline this message continues, if any.

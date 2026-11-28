@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from homing.agent.alerts import alert_if_needed
 from homing.agent.briefs import run_briefs
+from homing.agent.cases import CaseDesk, CaseRunner
 from homing.agent.deadlines import Change, DeadlineBook
 from homing.agent.sort import BATCH_SIZE, sort_batch
 from homing.tools.calendar import Calendar
@@ -254,10 +255,13 @@ async def run_replay(
     linger_hours: float = 0.0,
     messages: list[Message] | None = None,
     preflags: dict[str, list[str]] | None = None,
+    cases: bool = False,
+    mock: bool = False,
 ) -> RunResult:
     """Replay exports (or given messages) in time order. With a notifier, alerts and (when
     speed > 0) briefs go out on the replay's own clock: this is how the demo shows a week
-    in a few minutes."""
+    in a few minutes. With cases (and sorting on), tests and assignments get their cases,
+    and the replay waits for queued cases before it ends. mock uses recorded answers only."""
     ensure_not_stopped(settings.stop_file)
     tz = ZoneInfo(settings.timezone)
     if messages is None:
@@ -281,6 +285,7 @@ async def run_replay(
             trace=trace,
             run_id=run_id,
             token_budget=settings.token_budget,
+            mock=mock,
         )
     store.start_run(run_id, started_wall, trace_path)
     trace.emit(
@@ -296,9 +301,20 @@ async def run_replay(
     book = DeadlineBook(store, trace, clock, Calendar(settings.calendar_path, settings.home, store), tz)
     notifier = notifier_factory(store, trace, clock, run_id) if notifier_factory else None
 
-    async def on_change(change: Change) -> None:
+    async def on_case_change(change: Change) -> None:
         if notifier is not None:
             await alert_if_needed(change, store, notifier, clock, tz)
+
+    desk = None
+    if cases and gateway is not None:
+        runner = CaseRunner(store, gateway, trace, clock, tz, model=settings.model_judge,
+                            library_root=settings.library_dir, book=book, notifier=notifier, on_change=on_case_change)
+        desk = CaseDesk(store, runner, clock, trace)
+
+    async def on_change(change: Change) -> None:
+        await on_case_change(change)
+        if desk is not None:
+            desk.notice(change)
 
     pipeline = Pipeline(
         store,
@@ -323,6 +339,9 @@ async def run_replay(
     extra = []
     if notifier is not None and speed > 0:
         extra.append(asyncio.create_task(run_briefs(store, clock, tz, notifier, trace, persist=False), name="briefs"))
+    case_worker = asyncio.create_task(desk.work(), name="cases") if desk is not None else None
+    if case_worker is not None:
+        extra.append(case_worker)
 
     status, reason = "finished", "replay complete"
     try:
@@ -333,6 +352,17 @@ async def run_replay(
             status, reason = "stopped", f"token budget: {worker.exception()}"
         elif worker.exception() is not None:
             status, reason = "failed", repr(worker.exception())
+        elif desk is not None:
+            # The messages are done; let queued cases finish, with the kill switch still watching.
+            drain = asyncio.create_task(desk.queue.join(), name="cases-drain")
+            extra.append(drain)
+            done, _ = await asyncio.wait({drain, stopper, case_worker}, return_when=asyncio.FIRST_COMPLETED)
+            if stopper in done:
+                status, reason = "stopped", stopper.result()
+            elif case_worker in done and case_worker.exception() is not None:
+                error = case_worker.exception()
+                status, reason = ("stopped", f"token budget: {error}") if isinstance(error, BudgetExceeded) \
+                    else ("failed", repr(error))
     finally:
         # Cancel, don't finish: whatever was pending, including a model call, is dropped.
         for task in (feeder, worker, stopper, *extra):

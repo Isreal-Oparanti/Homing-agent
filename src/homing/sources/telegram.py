@@ -39,6 +39,22 @@ class TelegramClient:
             response = await self._api.post(f"/{method}", json=params)
         except httpx.HTTPError as error:
             raise TelegramError(f"{method}: {type(error).__name__}") from None
+        return self._result(method, response)
+
+    async def send_document(self, chat_id: int | str, path: Path, *, caption: str = "") -> dict[str, Any]:
+        """Send a file Homing wrote (a study kit) to one chat."""
+        try:
+            response = await self._api.post(
+                "/sendDocument",
+                data={"chat_id": str(chat_id), "caption": caption[:1024]},
+                files={"document": (path.name, path.read_bytes(), "application/pdf")},
+            )
+        except httpx.HTTPError as error:
+            raise TelegramError(f"sendDocument: {type(error).__name__}") from None
+        return self._result("sendDocument", response)
+
+    @staticmethod
+    def _result(method: str, response: httpx.Response) -> Any:
         try:
             payload = response.json()
         except ValueError:

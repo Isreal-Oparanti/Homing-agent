@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import tzinfo
+from pathlib import Path
 
 import httpx
 
@@ -16,7 +17,7 @@ from homing.audit.trace import Trace
 from homing.clock import Clock
 from homing.sources.telegram import TelegramClient, TelegramError
 from homing.store.repo import Store
-from homing.verify.policy import GuardBlocked, require_recipient, require_under_cap
+from homing.verify.policy import GuardBlocked, require_inside, require_recipient, require_under_cap
 
 ALERT_CAP = 5  # (confirm)
 
@@ -85,6 +86,25 @@ class Notifier:
         self._emit("delivery", f"{kind} sent to the student", kind=kind, telegram_message_id=sent.get("message_id"))
         return True
 
+    async def send_document(self, path: Path, *, root: Path, caption: str = "", kind: str = "kit") -> bool:
+        """Send a file Homing wrote to the student. Only the student, and only a file inside `root`."""
+        self._emit("tool_call", f"send {path.name}", kind=kind, name=path.name)
+        try:
+            require_recipient(self.student_id, self.student_id)
+            require_inside(path, root)
+        except GuardBlocked as blocked:
+            self._emit("guard_blocked", blocked.reason, kind=kind)
+            return False
+        try:
+            sent = await self.client.send_document(self.student_id, path, caption=caption)
+        except (TelegramError, httpx.HTTPError, OSError) as error:
+            self._emit("delivery_failed", f"{path.name} not delivered: {str(error)[:120]}", kind=kind, attempt=1)
+            return False
+        self.store.add_delivery(kind=kind, sent_at=self.clock.now(), text=f"[file] {path.name}",
+                                telegram_message_id=str(sent.get("message_id", "")), run_id=self.run_id)
+        self._emit("delivery", f"{path.name} sent to the student", kind=kind)
+        return True
+
 
 class ConsoleNotifier:
     """The same contract as Notifier, printed to the terminal: for judges without Telegram and for replays."""
@@ -118,4 +138,18 @@ class ConsoleNotifier:
         self.store.add_delivery(kind=kind, sent_at=self.clock.now(), text=text, telegram_message_id="", run_id=self.run_id)
         if self.trace is not None:
             self.trace.emit("delivery", f"{kind} shown in the terminal", tool="notify.send", kind=kind)
+        return True
+
+    async def send_document(self, path: Path, *, root: Path, caption: str = "", kind: str = "kit") -> bool:
+        try:
+            require_inside(path, root)
+        except GuardBlocked as blocked:
+            if self.trace is not None:
+                self.trace.emit("guard_blocked", blocked.reason, tool="notify.send")
+            return False
+        self.out(f"   📎 {path}\n")
+        self.store.add_delivery(kind=kind, sent_at=self.clock.now(), text=f"[file] {path.name}", telegram_message_id="",
+                                run_id=self.run_id)
+        if self.trace is not None:
+            self.trace.emit("delivery", f"{path.name} shown in the terminal", tool="notify.send", kind=kind)
         return True

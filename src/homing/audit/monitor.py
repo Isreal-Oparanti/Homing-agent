@@ -22,6 +22,8 @@ _SHOWN = {
     "screen_flag", "sorting", "sort_failed", "decision", "tool_call", "tool_result",
     "guard_blocked", "delivery", "delivery_failed", "brief_skipped", "student_command",
     "claim_unmatched", "file_failed", "source_error", "setup", "model_call",
+    "tool_error", "case_opened", "case_started", "case_plan", "case_step", "case_ready", "case_blocked",
+    "case_stopped",
 }
 _LABEL = {
     "run_started": "START", "run_finished": "DONE", "run_stopped": "STOPPED", "run_failed": "FAILED",
@@ -30,6 +32,8 @@ _LABEL = {
     "delivery_failed": "NOT SENT", "brief_skipped": "SKIPPED", "student_command": "COMMAND",
     "claim_unmatched": "UNMATCHED", "file_failed": "FILE ERR", "source_error": "SOURCE ERR",
     "setup": "SETUP", "model_call": "MODEL", "message_seen": "MESSAGE",
+    "tool_error": "REFUSED", "case_opened": "CASE", "case_started": "CASE", "case_plan": "PLAN",
+    "case_step": "THINK", "case_ready": "READY", "case_blocked": "STUCK", "case_stopped": "STOPPED",
 }
 ENDS = {"run_finished", "run_stopped", "run_failed"}
 
@@ -69,6 +73,8 @@ class Tally:
             self.decisions += 1
         elif kind == "tool_call":
             self.tool_calls += 1
+        elif kind == "tool_error":
+            self.blocked += 1
         elif kind == "delivery":
             self.sent += 1
         elif kind == "delivery_failed":
@@ -107,8 +113,13 @@ def format_event(event: dict[str, Any], *, show_all: bool = False) -> str | None
     reason = detail.get("reason")
     if kind == "decision" and reason:
         text += f"\n{'':20}why: {reason}"
-    if kind in ("tool_call", "tool_result", "guard_blocked") and detail.get("tool"):
+    if kind in ("tool_call", "tool_result", "tool_error", "guard_blocked") and detail.get("tool"):
         text += f"  [{detail['tool']}]"
+    if kind == "case_plan" and detail.get("plan"):
+        text = f"{when}  {'PLAN':<10} the plan, as the planner has it now:"
+        text += "".join(f"\n{'':20}{i}. {step}" for i, step in enumerate(detail["plan"], 1))
+    if kind == "case_step" and detail.get("step"):
+        text = f"{when}  {'THINK':<10} step {detail['step']}: {event.get('summary', '')}"
     return text
 
 

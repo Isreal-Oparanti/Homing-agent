@@ -54,6 +54,8 @@ def replay(
     sort_days: float | None,
     notify: str | None = None,
     linger_hours: float = 0.0,
+    cases: bool = False,
+    mock: bool = False,
 ) -> int:
     from homing.agent.loop import run_replay
     from homing.sources.replay import load_messages
@@ -63,9 +65,12 @@ def replay(
     settings = load_settings()
     tz = ZoneInfo(settings.timezone)
     sort_since = None
+    if cases and sort_days is None:
+        print("--cases needs --sort-days: cases come from the deadlines that sorting finds.", file=sys.stderr)
+        return 1
     if sort_days is not None:
-        if not settings.model_api_key:
-            print("Sorting needs MODEL_API_KEY in .env.", file=sys.stderr)
+        if not settings.model_api_key and not mock:
+            print("Sorting needs MODEL_API_KEY in .env (or --mock, to use recorded answers only).", file=sys.stderr)
             return 1
         try:
             latest = max((m.sent_at for m in load_messages(paths, tz=tz, day_first=day_first)), default=datetime.now(UTC))
@@ -95,6 +100,8 @@ def replay(
                 sort_since=sort_since,
                 notifier_factory=factory if notify else None,
                 linger_hours=linger_hours,
+                cases=cases,
+                mock=mock,
             )
         finally:
             if client is not None:

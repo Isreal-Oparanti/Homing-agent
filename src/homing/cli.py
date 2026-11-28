@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from homing.commands import agent, inputs, library
+from homing.commands import agent, cases, inputs, library
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,6 +36,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Send alerts (and, with --speed above 0, briefs) to the terminal or to the student.")
     replay.add_argument("--linger-hours", type=float, default=0.0,
                         help="Keep the clock running this long after the last message, so later briefs go out.")
+    replay.add_argument("--cases", action="store_true",
+                        help="Open a case for each test or assignment the replay finds, and run it")
+    replay.add_argument("--mock", action="store_true", help="Use only recorded model answers: no key, no cost")
     _add_date_order(replay)
 
     drop = commands.add_parser(
@@ -78,6 +81,20 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--in", dest="where", choices=["all", "files", "groups"], default="all")
     search.add_argument("--mask", action="store_true", help="Mask names and numbers in the output")
 
+    case = commands.add_parser("case", help="Cases: the planner gets you ready for each test, exam or assignment.")
+    case_actions = case.add_subparsers(dest="action", required=True)
+    case_actions.add_parser("list", help="Every case, and the deadlines that will get one.")
+    case_run = case_actions.add_parser("run", help="Run cases: plan, research, and write the study kit.")
+    case_run.add_argument("ids", nargs="*", type=int, help="Case ids to run")
+    case_run.add_argument("--deadline", type=int, action="append", default=[], help="Open and run the case for this deadline id")
+    case_run.add_argument("--all", action="store_true", help="Open and run a case for every test or assignment due soon")
+    case_run.add_argument("--mock", action="store_true", help="Use only recorded model answers: no key, no cost")
+    case_run.add_argument("--notify", choices=["console", "telegram"], default="console")
+    case_show = case_actions.add_parser("show", help="The case file: plan, every step and why, the notebook.")
+    case_show.add_argument("id", type=int)
+    case_show.add_argument("--kit", action="store_true", help="Also print the study kit")
+    case_show.add_argument("--mask", action="store_true", help="Mask names, for showing it on screen")
+
     watch = commands.add_parser("watch", help="The live view: follow a run's trace as it happens.")
     watch.add_argument("trace", nargs="?", default=None, help="A trace file; the newest run by default")
     watch.add_argument("--all", action="store_true", help="Also show every message as it arrives")
@@ -108,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
             sort_days=args.sort_days,
             notify=args.notify,
             linger_hours=args.linger_hours,
+            cases=args.cases,
+            mock=args.mock,
         )
     if args.command == "drop":
         return inputs.drop(args.folder, home=args.home)
@@ -127,6 +146,12 @@ def main(argv: list[str] | None = None) -> int:
         return library.list_()
     if args.command == "search":
         return library.search(" ".join(args.query), course=args.course, limit=args.limit, mask=args.mask, where=args.where)
+    if args.command == "case":
+        if args.action == "run":
+            return cases.run(args.ids, deadline_ids=args.deadline, all_due=args.all, mock=args.mock, notify=args.notify)
+        if args.action == "show":
+            return cases.show(args.id, kit=args.kit, mask=args.mask)
+        return cases.list_()
     if args.command == "watch":
         return agent.watch(args.trace, show_all=args.all, once=args.once)
     if args.command == "stop":

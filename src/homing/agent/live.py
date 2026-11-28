@@ -1,7 +1,7 @@
 """`homing run`: the live agent on Telegram. See docs/01-architecture.md.
 
 Tasks: poll Telegram, run the pipeline, flush quiet groups, take notes on new files,
-watch the kill switch.
+run cases for tests and assignments, watch the kill switch.
 `/stop` from the student, or `homing stop`, cancels every task mid-step.
 """
 
@@ -17,6 +17,7 @@ import httpx
 from homing.agent import messages
 from homing.agent.alerts import alert_if_needed
 from homing.agent.briefs import morning, run_briefs
+from homing.agent.cases import CaseDesk, CaseRunner
 from homing.agent.deadlines import Change, DeadlineBook
 from homing.agent.loop import Pipeline, RunResult
 from homing.audit.killswitch import ensure_not_stopped, request_stop, wait_for_stop
@@ -83,6 +84,15 @@ async def run_live(
 
     async def on_change(change: Change) -> None:
         await alert_if_needed(change, store, notifier, clock, tz)
+        desk.notice(change)  # open the deadline's case, or run it again with the new facts
+
+    async def on_case_change(change: Change) -> None:
+        await alert_if_needed(change, store, notifier, clock, tz)  # the case's own evidence moved the date
+
+    runner = CaseRunner(store, gateway, trace, clock, tz, model=settings.model_judge, library_root=settings.library_dir,
+                        book=book, notifier=notifier, on_change=on_case_change)
+    desk = CaseDesk(store, runner, clock, trace)
+    desk.sweep()  # tests and assignments already due soon get their cases now
 
     pipeline = Pipeline(
         store,
@@ -165,6 +175,7 @@ async def run_live(
         asyncio.create_task(pipeline.run(queue), name="pipeline"),
         asyncio.create_task(pipeline.flush_idle(idle_flush_s), name="flush-idle"),
         asyncio.create_task(take_notes(), name="notes"),
+        asyncio.create_task(desk.work(), name="cases"),
     }
     if briefs:
         tasks.add(asyncio.create_task(run_briefs(store, clock, tz, notifier, trace), name="briefs"))

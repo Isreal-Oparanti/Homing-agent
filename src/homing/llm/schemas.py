@@ -141,3 +141,35 @@ NOTES_SCHEMA: dict[str, Any] = {
     "required": ["kind", "topics", "key_terms", "stressed"],
     "additionalProperties": False,
 }
+
+
+CASE_TOOLS = ["search_messages", "search_library", "read_pages", "note", "add_evidence", "finish", "give_up"]
+NOTE_KINDS = ["scope", "format", "venue", "hint", "read", "past_question", "file_elsewhere", "missing", "none"]
+
+CASE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "plan": {"type": "array", "items": {"type": "string"}},
+        "thought": {"type": "string"},
+        "action": {
+            "type": "object",
+            "properties": {
+                "tool": {"type": "string", "enum": CASE_TOOLS},
+                "query": {"type": "string"},
+                "material_id": {"type": "integer"},
+                "pages": {"type": "array", "items": {"type": "integer"}},
+                "message_id": {"type": "string"},
+                "note_kind": {"type": "string", "enum": NOTE_KINDS},
+                "text": {"type": "string"},
+                "quote": {"type": "string"},
+                "due_text": {"type": "string"},
+                "direction": {"type": "string", "enum": DIRECTIONS},
+            },
+            "required": ["tool", "query", "material_id", "pages", "message_id", "note_kind", "text", "quote",
+                         "due_text", "direction"],
+            "additionalProperties": False,
+        },
+    },
+    "required": ["plan", "thought", "action"],
+    "additionalProperties": False,
+}

@@ -123,7 +123,10 @@ class Masker:
             self._originals[token] = value
         return self._token_of[key]
 
-    def mask(self, text: str) -> str:
+    def mask(self, text: str, *, name_runs: bool | None = None) -> str:
+        """name_runs overrides the masker's own setting for this text: a case's prompt mixes
+        chat messages (names masked) and file pages (headings kept), with one set of tokens."""
+        runs = self._name_runs if name_runs is None else name_runs
         # 1. Senders, longest first. A sender whose name is a phone number reads
         #    'Person 03', the same as in the sender field.
         masked = text
@@ -133,7 +136,7 @@ class Masker:
         masked = _MATRIC.sub(lambda m: self._token("id", m.group(0)), masked)
         masked = _LONG_NUMBER.sub(lambda m: self._token("number", m.group(0)), masked)
         # 3. Name-like runs of capitalised words.
-        return _CAPITALISED_RUN.sub(self._mask_run, masked) if self._name_runs else masked
+        return _CAPITALISED_RUN.sub(self._mask_run, masked) if runs else masked
 
     def _mask_run(self, match: re.Match[str]) -> str:
         """Replace each stretch of two or more name-like words, by position, so spacing survives."""

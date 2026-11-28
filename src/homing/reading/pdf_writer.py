@@ -14,8 +14,20 @@ LINES_PER_PAGE = 52
 WRAP = 92
 
 
+_PLAIN = str.maketrans({"–": "-", "—": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "•": "*", "…": "...",
+                        "→": "->", "✅": "", "⚠": "!", "️": ""})
+
+
+def paginate(text: str) -> list[str]:
+    """Long text as pages: wrapped at WRAP characters, LINES_PER_PAGE lines a page."""
+    lines: list[str] = []
+    for raw in text.split("\n"):
+        lines += textwrap.wrap(raw, WRAP, subsequent_indent="  " if raw.startswith(("- ", "* ")) else "") or [""]
+    return ["\n".join(lines[i : i + LINES_PER_PAGE]) for i in range(0, len(lines), LINES_PER_PAGE)] or [""]
+
+
 def _escape(line: str) -> bytes:
-    safe = line.encode("latin-1", errors="replace").decode("latin-1")
+    safe = line.translate(_PLAIN).encode("latin-1", errors="replace").decode("latin-1")
     safe = safe.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
     return safe.encode("latin-1")
 

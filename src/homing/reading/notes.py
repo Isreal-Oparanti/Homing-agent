@@ -71,7 +71,7 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFKC", text).casefold()
 
 
-def _name_on_pages(name: str, text: str) -> bool:
+def name_on_pages(name: str, text: str) -> bool:
     """Most of the topic name's real words are on its pages (first five letters, so 'schedule' finds 'scheduling')."""
     folded = _fold(text)
     words = [w for w in re.findall(r"[^\W\d_][\w'-]{3,}", _fold(name)) if w not in _NAME_STOPWORDS]
@@ -112,7 +112,7 @@ def check(answers: list[dict], pages: dict[int, Page]) -> Notes:
             if quote is None:
                 drop("topic", name, "its quote isn't on its pages word for word")
                 continue
-            if not _name_on_pages(name, "\n".join(pages[n].text for n in cited)):
+            if not name_on_pages(name, "\n".join(pages[n].text for n in cited)):
                 drop("topic", name, "its name isn't on its pages")
                 continue
             if len(notes.topics) >= MAX_TOPICS:

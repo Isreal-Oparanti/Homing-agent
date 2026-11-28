@@ -10,7 +10,7 @@ homing-agent/
   docs/                              # this folder
   src/homing/
     cli.py                           # argument parsing only; calls commands/
-    commands/     inputs.py (stats, replay, drop) · agent.py (run, setup, deadlines, watch, stop) · library.py (library, search)
+    commands/     inputs.py (stats, replay, drop) · agent.py (run, setup, deadlines, watch, stop) · library.py (library, search) · cases.py (case)
     config.py                        # .env → Settings
     records.py                       # Message, Attachment (built)
     privacy.py                       # masking (built)
@@ -18,7 +18,8 @@ homing-agent/
     clock.py                         # real and fast clocks
     store/        db.py (schema, migrations) · repo.py
     sources/      whatsapp.py (built) · telegram.py · drop_folder.py · replay.py
-    agent/        loop.py · sort.py · judge.py · setup.py · alerts.py · briefs.py
+    agent/        loop.py · sort.py · judge.py · setup.py · alerts.py · briefs.py · messages.py · live.py
+                  cases.py (the planner loop, the desk) · case_tools.py (its tools) · kit.py (the study kit)
     tools/        library.py · calendar.py · notify.py      # the only code that acts
     reading/      pages.py · compare.py · notes.py · pdf_writer.py   # what's inside study files
     verify/       quotes.py · dates.py · evidence.py · injection.py · policy.py
