@@ -21,7 +21,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 | ID | Slice | Day | Hours | Priority | Status |
 |---|---|---|---|---|---|
 | — | Repo, docs, WhatsApp reader, `homing stats` | Fri 27 | — | P0 | **done** |
-| S0 | Model check | Sat 28 | 0.5 | P0 | |
+| S0 | Model check | Sat 28 | 0.5 | P0 | **done** ([results](06-models.md#s0-results-28-nov-20-made-up-class-messages-scriptssmoke_modelspy)) |
 | S1 | Foundations: config, store, trace, gateway, clock, replay | Sat 28 | 4 | P0 | |
 | S2 | Sorter + eval E1 | Sat 28 | 3 | P0 | |
 | S3 | Verify: quotes, dates, injection, policy | Sat 28 | 3 | P0 | |

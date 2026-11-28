@@ -5,7 +5,9 @@ description = "An agent that keeps each university course in order from the clas
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "httpx>=0.29.0",
+]
 
 [project.scripts]
 homing = "homing.cli:main"
