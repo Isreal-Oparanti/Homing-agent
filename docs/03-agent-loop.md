@@ -29,10 +29,11 @@ The loop is ordinary code. The model is called at four points, each with one job
 ## Deadlines
 
 1. Each checked deadline or change message becomes a **claim**.
-2. Code matches it to an open deadline for the same course and item. The model proposes the match, and code accepts it only for the same course.
+2. Code works out which deadline it's about (`agent/deadlines.py`): the course plus the kind of work and its number, found in the words ("assignment 2", "test", "siwes report"). A reply with no course ("he said Friday for assignment 2") joins the same kind of work discussed in the same group in the last 14 days. A claim with neither a course nor a kind of work is logged as `claim_unmatched` and not used.
 3. `verify/evidence.py` recomputes the deadline's status from all its claims, using the [evidence rules](05-verification.md#evidence-rules).
 4. If the status or the planning date changed, `tools/calendar.py` rewrites `calendar.ics`, and `agent/alerts.py` decides whether to alert.
-5. When a deadline becomes disputed, the judge model (`MODEL_JUDGE`) writes the explanation, quoting the claims. Code checks every quote and date in that text before it's sent.
+5. When a deadline becomes disputed, `agent/judge.py` writes the explanation from a **code template**, with every date and quote straight from the database. (A model-written version is possible later, but code would have to check its quotes and dates.)
+6. `homing deadlines --rebuild` recomputes every deadline from the checked labels. The deadlines are derived data, so a rule change can be applied to everything already seen.
 
 ## Alerts
 

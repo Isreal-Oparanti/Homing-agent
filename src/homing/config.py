@@ -36,6 +36,10 @@ class Settings:
         return self.home / "traces"
 
     @property
+    def calendar_path(self) -> Path:
+        return self.home / "calendar.ics"
+
+    @property
     def stop_file(self) -> Path:
         return self.home / "STOP"
 

@@ -136,7 +136,7 @@ Use these names in code, the database and messages to the student.
 | Sorting `kind` | `material` · `deadline` · `change` · `class_update` · `detail` · `noise` |
 | Claim `basis` | `first_hand` · `passed_on` · `document` · `unknown` |
 | Claim `direction` | `more_work` · `less_work` · `neutral` |
-| Deadline `status` | `settled` · `disputed` · `cancelled` · `past` |
+| Deadline `status` | `settled` · `disputed` · `cancelled` · `past` · `undated` |
 | Brief `kind` | `morning` · `before_class` · `friday` |
 | Run `status` | `running` · `stopped` · `finished` · `failed` |
 

@@ -67,6 +67,11 @@ def main(argv: list[str] | None = None) -> int:
     add_command.add_argument("--course", default="", help="The course code, if the file name doesn't say")
     library_actions.add_parser("list", help="Show what's in the library, by course.")
 
+    deadlines_command = commands.add_parser("deadlines", help="List deadlines with their status and evidence.")
+    deadlines_command.add_argument("--rebuild", action="store_true", help="Recompute every deadline from the checked labels")
+    deadlines_command.add_argument("--evidence", action="store_true", help="Show each claim behind each deadline")
+    deadlines_command.add_argument("--mask", action="store_true", help="Mask names and numbers in the output")
+
     stop_command = commands.add_parser("stop", help="The kill switch: stop any running agent now.")
     stop_command.add_argument(
         "--clear", action="store_true", help="Turn the kill switch off so runs can start again."
@@ -86,9 +91,53 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.command == "library":
         return _library(args.action, getattr(args, "files", []), course=getattr(args, "course", ""))
+    if args.command == "deadlines":
+        return _deadlines(rebuild=args.rebuild, evidence=args.evidence, mask=args.mask)
     if args.command == "stop":
         return _stop(clear=args.clear)
     return 2
+
+
+def _deadlines(*, rebuild: bool, evidence: bool, mask: bool) -> int:
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    from homing.agent.deadlines import DeadlineBook
+    from homing.agent.judge import explain
+    from homing.audit.trace import Trace, new_run_id
+    from homing.clock import RealClock
+    from homing.privacy import Masker
+    from homing.store.repo import Store
+    from homing.tools.calendar import Calendar
+
+    settings = load_settings()
+    tz = ZoneInfo(settings.timezone)
+    store = Store.open(settings.db_path)
+    try:
+        calendar = Calendar(settings.calendar_path, settings.home, store)
+        if rebuild:
+            run_id = new_run_id()
+            trace = Trace(settings.traces_dir / f"{run_id}.jsonl", run_id, RealClock())
+            store.start_run(run_id, datetime.now(UTC), trace.path)
+            count = DeadlineBook(store, trace, RealClock(), calendar, tz).rebuild()
+            store.end_run(run_id, datetime.now(UTC), "finished", f"rebuilt from {count} claims")
+            trace.close()
+            print(f"Rebuilt from {count} checked deadline and change labels. Trace: {trace.path}")
+        events = calendar.write()
+        masker = Masker() if mask else None
+        rows = store.all_deadlines()
+        if not rows:
+            print("No deadlines yet.")
+        for row in rows:
+            claims = store.claims_for(row["id"])
+            text = explain(row, claims, tz, masker=masker)
+            print(text if evidence else text.splitlines()[0] + f"  [{row['status']}, {row['claim_count']} claim(s)]")
+            if evidence:
+                print()
+        print(f"\nCalendar: {settings.calendar_path} ({events} events)")
+        return 0
+    finally:
+        store.close()
 
 
 def _library(action: str, files: list[str], *, course: str) -> int:

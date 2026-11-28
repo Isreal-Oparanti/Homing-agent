@@ -1,0 +1,196 @@
+"""The deadline book: checked labels become claims, claims become deadlines.
+
+Which deadline a claim is about is worked out by code: the course plus the kind of
+work and its number ("CSC 505 assignment 2"). The status comes from the evidence
+rules (verify/evidence.py), never from the model. See docs/03-agent-loop.md#deadlines.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta, tzinfo
+
+from homing.audit.trace import Trace
+from homing.clock import Clock
+from homing.records import Message, Sorting
+from homing.store.repo import Store
+from homing.tools.calendar import Calendar
+from homing.verify.evidence import CANCELS, LECTURER_SAID, OFFICIAL_RELAY, Decision, Evidence, decide
+from homing.verify.labels import CheckedSorting
+
+GENERAL = "General"
+_WORK = [
+    "lab report", "practical report", "siwes report", "term paper", "past question",
+    "assignment", "test", "exam", "quiz", "project", "presentation", "practical", "report",
+    "seminar", "tutorial", "form", "registration", "payment", "logbook", "orientation", "defence",
+    "defense", "ca",
+]
+_WORK_RE = re.compile(r"\b(" + "|".join(re.escape(w) for w in _WORK) + r")s?\b(?:\s*(?:no\.?\s*)?(\d{1,2})\b)?", re.IGNORECASE)
+
+
+def item_for(text: str) -> str:
+    """'CSC 505 assignment 2 is due…' -> 'assignment 2'; nothing recognisable -> 'deadline'."""
+    match = _WORK_RE.search(text)
+    if not match:
+        return "deadline"
+    work = match[1].lower()
+    work = {"defense": "defence", "ca": "test"}.get(work, work)
+    return f"{work} {match[2]}" if match[2] else work
+
+
+@dataclass(frozen=True)
+class Change:
+    deadline_id: int
+    course: str
+    item: str
+    before: str
+    decision: Decision
+
+
+class DeadlineBook:
+    def __init__(
+        self,
+        store: Store,
+        trace: Trace | None,
+        clock: Clock,
+        calendar: Calendar | None,
+        tz: tzinfo = UTC,
+    ) -> None:
+        self.store = store
+        self.trace = trace
+        self.clock = clock
+        self.calendar = calendar
+        self.tz = tz
+
+    def _emit(self, type_: str, summary: str, **detail: object) -> None:
+        if self.trace is not None:
+            self.trace.emit(type_, summary, **detail)
+
+    def consider(self, message: Message, sorting: Sorting, checked: CheckedSorting) -> Change | None:
+        """Add a checked deadline or change label as a claim, and recompute its deadline."""
+        if not checked.verified or sorting.kind not in ("deadline", "change"):
+            return None
+        course = checked.course or GENERAL
+        item = item_for(f"{checked.quote}\n{message.text}")
+        if course == GENERAL and item == "deadline":
+            self._emit("claim_unmatched", "a deadline or change with no course and no kind of work", message_id=message.id)
+            return None
+
+        row = None
+        if course == GENERAL:
+            # A reply rarely repeats the course: "he said Friday for assignment 2".
+            # Attach it to the same work discussed in this group in the last 14 days.
+            row = self.store.recent_deadline_in_channel(item, message.channel, message.sent_at - timedelta(days=14))
+            if row is not None:
+                course = row["course"]
+        row = row or self.store.find_deadline(course, item)
+        deadline_id = row["id"] if row else self.store.create_deadline(course, item, self.clock.now())
+        claim_id = self.store.add_claim(
+            deadline_id=deadline_id,
+            message_id=message.id,
+            due_text=sorting.due_text,
+            due_at=checked.due_at,
+            basis=sorting.basis,
+            direction=sorting.direction,
+            quote=checked.quote,
+        )
+        if claim_id is None:
+            return None
+        self._emit(
+            "tool_call",
+            f"add a claim to {course} {item}",
+            tool="deadlines.add_claim",
+            deadline_id=deadline_id,
+            message_id=message.id,
+            due_at=checked.due_at.isoformat() if checked.due_at else None,
+        )
+        return self.recompute(deadline_id)
+
+    def recompute(self, deadline_id: int) -> Change | None:
+        deadline = self.store.deadline(deadline_id)
+        rows = self.store.claims_for(deadline_id)
+        officials = set(self.store.get_profile("official_channels", []))
+        reps = set(self.store.get_profile("reps", []))
+        evidence = []
+        for row in rows:
+            attachments = json.loads(row["attachments"])
+            evidence.append(
+                Evidence(
+                    claim_id=row["id"],
+                    sender=row["sender"],
+                    sent_at=datetime.fromisoformat(row["sent_at"].replace("Z", "+00:00")),
+                    due_at=datetime.fromisoformat(row["due_at"].replace("Z", "+00:00")) if row["due_at"] else None,
+                    basis=row["basis"],
+                    cancels=row["direction"] == "less_work" and bool(CANCELS.search(row["quote"])) and not row["due_at"],
+                    from_official=row["channel"] in officials or row["sender"] in reps,
+                    relayed_official=bool(OFFICIAL_RELAY.search(row["text"])),
+                    lecturer_quoted=bool(LECTURER_SAID.search(row["text"])),
+                    has_document=any(a.get("kind") in ("document", "image") for a in attachments),
+                )
+            )
+        decision = decide(evidence, self.clock.now())
+        for claim_id, weight in decision.weights.items():
+            self.store.set_claim_weight(claim_id, weight)
+
+        before = deadline["status"]
+        before_planning = deadline["planning_due_at"]
+        self.store.update_deadline(
+            deadline_id,
+            status=decision.status,
+            planning_due_at=decision.planning_due_at,
+            settled_due_at=decision.settled_due_at,
+            updated_at=self.clock.now(),
+        )
+        planning = decision.planning_due_at
+        new_planning = self.store.deadline(deadline_id)["planning_due_at"]
+        changed = before != decision.status or before_planning != new_planning
+        if not changed:
+            return None
+        when = f"{planning.astimezone(self.tz):%a %d %b %H:%M}" if planning else "no date yet"
+        self._emit(
+            "decision",
+            f"{deadline['course']} {deadline['item']}: {decision.status}, plan for {when}",
+            deadline_id=deadline_id,
+            before=before,
+            status=decision.status,
+            planning_due_at=new_planning,
+            reason=decision.reason,
+            positions=[
+                {"key": p.key, "weight": p.weight, "claims": list(p.claim_ids), "backed": p.backed}
+                for p in decision.positions
+            ],
+        )
+        if self.calendar is not None:
+            self.calendar.write()
+        return Change(deadline_id, deadline["course"], deadline["item"], before, decision)
+
+    def rebuild(self) -> int:
+        """Recompute every deadline from the checked sortings, in message time order."""
+        self.store.clear_deadlines()
+        count = 0
+        for row in self.store.verified_sortings(("deadline", "change")):
+            message = self.store.message(row["message_id"])
+            if message is None:
+                continue
+            fields = json.loads(row["fields"])
+            due_at = datetime.fromisoformat(fields["due_at"]) if fields.get("due_at") else None
+            sorting = Sorting(
+                message_id=row["message_id"],
+                kind=row["kind"],
+                course=row["course"] or "",
+                quote=row["quote"] or "",
+                due_text=fields.get("due_text", ""),
+                basis=fields.get("basis", "unknown"),
+                direction=fields.get("direction", "neutral"),
+                model=row["model"] or "",
+            )
+            checked = CheckedSorting(
+                sorting, True, "", row["quote"] or "", row["course"] or "", due_at, bool(fields.get("due_has_time"))
+            )
+            self.consider(message, sorting, checked)
+            count += 1
+        if self.calendar is not None:
+            self.calendar.write()
+        return count

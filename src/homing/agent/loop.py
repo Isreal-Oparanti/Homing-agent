@@ -14,7 +14,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from homing.agent.deadlines import DeadlineBook
 from homing.agent.sort import BATCH_SIZE, sort_batch
+from homing.tools.calendar import Calendar
 from homing.audit.killswitch import ensure_not_stopped, wait_for_stop
 from homing.audit.trace import Trace, new_run_id
 from homing.clock import FastClock
@@ -57,6 +59,7 @@ class Pipeline:
         sort_since: datetime | None = None,
         tz: ZoneInfo | None = None,
         known_courses: frozenset[str] = frozenset(),
+        book: DeadlineBook | None = None,
     ) -> None:
         self.store = store
         self.trace = trace
@@ -66,6 +69,8 @@ class Pipeline:
         self.sort_since = sort_since
         self.tz = tz or ZoneInfo("UTC")
         self.known_courses = known_courses
+        self.book = book
+        self.decisions = 0
         self.masker = Masker()
         self.batches: dict[str, list[Message]] = defaultdict(list)
         self.stored_new = 0
@@ -161,6 +166,8 @@ class Pipeline:
                 due_at=fields["due_at"],
                 notes=checked.notes,
             )
+            if self.book is not None and self.book.consider(message, sorting, checked) is not None:
+                self.decisions += 1
 
     async def run(self, queue: asyncio.Queue[Message | None]) -> None:
         while (message := await queue.get()) is not None:
@@ -210,8 +217,16 @@ async def run_replay(
         sort_model=settings.model_sort if sort_since else None,
     )
 
+    book = DeadlineBook(store, trace, clock, Calendar(settings.calendar_path, settings.home, store), tz)
     pipeline = Pipeline(
-        store, trace, clock, gateway=gateway, sort_model=settings.model_sort, sort_since=sort_since, tz=tz
+        store,
+        trace,
+        clock,
+        gateway=gateway,
+        sort_model=settings.model_sort,
+        sort_since=sort_since,
+        tz=tz,
+        book=book,
     )
     queue: asyncio.Queue[Message | None] = asyncio.Queue(maxsize=500)
     feeder = asyncio.create_task(

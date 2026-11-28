@@ -139,6 +139,126 @@ class Store:
             is not None
         )
 
+    def verified_sortings(self, kinds: tuple[str, ...]) -> list[sqlite3.Row]:
+        """Checked sortings of these kinds, with their messages, in message time order."""
+        marks = ",".join("?" for _ in kinds)
+        return self._conn.execute(
+            f"SELECT s.*, m.sent_at FROM sortings s JOIN messages m ON m.id = s.message_id "
+            f"WHERE s.verified = 1 AND s.kind IN ({marks}) ORDER BY m.sent_at, m.channel",
+            kinds,
+        ).fetchall()
+
+    def message(self, message_id: str) -> Message | None:
+        row = self._conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
+        return _message_from_row(row) if row else None
+
+    # Profile (what setup worked out)
+
+    def get_profile(self, key: str, default: Any = None) -> Any:
+        row = self._conn.execute("SELECT value FROM profile WHERE key = ?", (key,)).fetchone()
+        return json.loads(row[0]) if row else default
+
+    def set_profile(self, key: str, value: Any, *, sure: bool) -> None:
+        self._conn.execute(
+            "INSERT OR REPLACE INTO profile (key, value, sure) VALUES (?, ?, ?)",
+            (key, json.dumps(value, ensure_ascii=False), int(sure)),
+        )
+
+    # Deadlines and claims. Deadlines are never deleted by a claim; clear_deadlines() is
+    # only for rebuilding this derived data from the checked sortings.
+
+    def find_deadline(self, course: str, item: str) -> sqlite3.Row | None:
+        return self._conn.execute(
+            "SELECT * FROM deadlines WHERE course = ? AND item = ?", (course, item)
+        ).fetchone()
+
+    def create_deadline(self, course: str, item: str, updated_at: datetime) -> int:
+        cursor = self._conn.execute(
+            "INSERT INTO deadlines (course, item, status, updated_at) VALUES (?, ?, 'undated', ?)",
+            (course, item, iso(updated_at)),
+        )
+        return int(cursor.lastrowid)
+
+    def update_deadline(
+        self,
+        deadline_id: int,
+        *,
+        status: str,
+        planning_due_at: datetime | None,
+        settled_due_at: datetime | None,
+        updated_at: datetime,
+    ) -> None:
+        self._conn.execute(
+            "UPDATE deadlines SET status = ?, planning_due_at = ?, settled_due_at = ?, updated_at = ? "
+            "WHERE id = ?",
+            (
+                status,
+                iso(planning_due_at) if planning_due_at else None,
+                iso(settled_due_at) if settled_due_at else None,
+                iso(updated_at),
+                deadline_id,
+            ),
+        )
+
+    def recent_deadline_in_channel(self, item: str, channel: str, since: datetime) -> sqlite3.Row | None:
+        """The deadline for this kind of work most recently discussed in this group since a time."""
+        return self._conn.execute(
+            "SELECT d.* FROM deadlines d JOIN claims c ON c.deadline_id = d.id "
+            "JOIN messages m ON m.id = c.message_id "
+            "WHERE d.item = ? AND m.channel = ? AND m.sent_at >= ? "
+            "ORDER BY m.sent_at DESC LIMIT 1",
+            (item, channel, iso(since)),
+        ).fetchone()
+
+    def deadline(self, deadline_id: int) -> sqlite3.Row:
+        return self._conn.execute("SELECT * FROM deadlines WHERE id = ?", (deadline_id,)).fetchone()
+
+    def all_deadlines(self) -> list[sqlite3.Row]:
+        return self._conn.execute(
+            "SELECT d.*, (SELECT COUNT(*) FROM claims c WHERE c.deadline_id = d.id) AS claim_count "
+            "FROM deadlines d ORDER BY COALESCE(d.planning_due_at, '9999'), d.course, d.item"
+        ).fetchall()
+
+    def add_claim(
+        self,
+        *,
+        deadline_id: int,
+        message_id: str,
+        due_text: str,
+        due_at: datetime | None,
+        basis: str,
+        direction: str,
+        quote: str,
+    ) -> int | None:
+        """None if this message already backs this deadline."""
+        exists = self._conn.execute(
+            "SELECT 1 FROM claims WHERE deadline_id = ? AND message_id = ?", (deadline_id, message_id)
+        ).fetchone()
+        if exists:
+            return None
+        cursor = self._conn.execute(
+            "INSERT INTO claims (deadline_id, message_id, due_text, due_at, basis, direction, quote) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (deadline_id, message_id, due_text, iso(due_at) if due_at else None, basis, direction, quote),
+        )
+        return int(cursor.lastrowid)
+
+    def set_claim_weight(self, claim_id: int, weight: int) -> None:
+        self._conn.execute("UPDATE claims SET weight = ? WHERE id = ?", (weight, claim_id))
+
+    def claims_for(self, deadline_id: int) -> list[sqlite3.Row]:
+        return self._conn.execute(
+            "SELECT c.*, m.sender, m.sent_at, m.channel, m.text, m.attachments, s.kind "
+            "FROM claims c JOIN messages m ON m.id = c.message_id "
+            "LEFT JOIN sortings s ON s.message_id = c.message_id "
+            "WHERE c.deadline_id = ? ORDER BY m.sent_at",
+            (deadline_id,),
+        ).fetchall()
+
+    def clear_deadlines(self) -> None:
+        self._conn.execute("DELETE FROM claims")
+        self._conn.execute("DELETE FROM deadlines")
+
     # Materials (the library)
 
     def material_by_sha(self, sha256: str) -> sqlite3.Row | None:
