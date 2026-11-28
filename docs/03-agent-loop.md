@@ -58,7 +58,8 @@ Every tool call writes `tool_call` and `tool_result` trace events. Every refusal
 ## Setup
 
 1. Course codes counted by code across all channels. A course needs at least 5 messages. **(confirm)**
-2. Candidates for the official channel: a channel name containing "official" or "announcement", or one where three or fewer people write most of the posts.
-3. Candidates for the rep: the person posting the most deadline and material messages in the official channel.
-4. The timetable comes from a Classboard screenshot (the model reads the image) or from messages about class times. It's always shown to the student to confirm.
+2. Candidates for the official channel: a channel name containing "official" or "announcement", or one where three or fewer people write most of the posts. In Isreal's data that's the announcements group: one person wrote every deadline message there.
+3. Candidates for the rep: the person posting the most deadline and material messages in the official channel, or, if there isn't one, across all groups. The rep's posts count as official wherever they're posted. In Isreal's data, the announcements poster is also the top poster of deadline messages in the class group.
+4. **When the official group can't be read** (chat privacy on), its news still arrives through the groups that allow it: the official channel above, the rep's posts, and relayed messages that say they come from it ("as posted on the official group", 50 such messages in Isreal's data). A relayed official message gets its own weight in the [evidence rules](05-verification.md#evidence-rules).
+5. The timetable comes from a screenshot of the student's own Classboard timetable (the model reads the image), or, if that fails, the student types it once. It's always shown to the student to confirm. Classboard is never scraped.
 5. One Telegram message: "Here's what I worked out… I need you to answer 2 things." Answers are stored in `profile`. Then the ask tool is switched off.

@@ -29,15 +29,17 @@ Group chats have become the place where university courses actually run, but the
 
 So students have two bad options: read everything, which takes hours every week, or mute the groups and miss the one message that costs them marks. A timetable app knows when classes are, not what's due. Chat search only finds words you already know to look for, and can't see inside PDFs. A summary tells you what was said, not what to do or where the notes went.
 
-**Evidence from Isreal's own class groups** (WhatsApp exports, without media, May 2025 to 27 Nov 2026, counted 27 Nov with `homing stats` and a keyword count):
+**Evidence from Isreal's own class groups** (four WhatsApp exports, without media, May 2025 to 28 Nov 2026, counted 28 Nov with `homing stats` and a keyword count):
 
 | Finding | Detail |
 |---|---|
-| A lot to read | 10,122 messages in three groups. The two side groups had 92 and 104 people posting, 11.4 and 6.6 messages a day. |
-| Very little of it matters | About 1 in 64 messages mentions a deadline word next to a day or date. In the announcements group it's 1 in 9. |
-| The files are invisible | About 1,900 files were shared, and none of them can be searched from the chat. |
+| A lot to read | 31,759 messages in four groups. The class group alone has 21,637 messages from 232 people, about 40 a day. |
+| Very little of it matters | About 1 in 115 messages mentions a deadline word next to a day or date. It's 1 in 186 in the class group, and 1 in 9 in the announcements group. |
+| It happens every week | Every one of the last 9 active weeks (Oct–Nov 2026) had deadline or change messages, 2 to 9 a week. Over the whole period, 59 of 80 active weeks did. |
+| The files are invisible | About 5,250 files and media were shared, and none of them can be searched from the chat. |
 | Notices often arrive as pictures | 29 of 111 announcement messages were media. |
-| The most important groups are the hardest to reach | The official group has chat privacy on, so it can't be exported. The big class group fails to export because it's so large. |
+| Official news travels through other groups | 50 messages mention the official group. The person who posts in the announcements group is also the top poster of deadline messages in the class group. |
+| The official group itself is locked | It has chat privacy on, so it can't be exported. |
 
 These are keyword counts. The real counts come from the sorter in slice S2 and replace this table. **(confirm)**
 
@@ -84,7 +86,9 @@ The track asks for an agent that keeps sources, notes and deadlines in order. Th
 | Building and testing on real messages | Isreal's WhatsApp exports, kept outside the repo. Names and numbers are masked before anything goes to a model. |
 | The live run and the demo | A Telegram test group where everyone has agreed to take part. |
 | Judges and the Trap Pack | A drop folder (emails, web pages, PDFs, transcripts) and a made-up class. |
-| What we couldn't get | The official group (chat privacy on; we ask the admin and don't work around it) and the big class group (export fails). |
+| What we have | Four groups: announcements, the class group, CS with Maths, CS with Engineering. 32,333 messages in the store (counting system lines). CS with Econs is too quiet to be worth exporting. |
+| What we couldn't get | The official group, which has chat privacy on. We don't export or copy it. But official news reaches Homing anyway, through the groups that do allow it: the announcements group (one poster), the rep posting in the class group, and classmates relaying it ("as posted on the official group"). Setup treats those as the official voice ([03](03-agent-loop.md#setup)). |
+| The timetable | A screenshot of the student's own Classboard timetable, read by the model and confirmed by the student. If image reading fails, the student types it in once. Classboard itself is never scraped. |
 
 ## 8. Scope
 
@@ -133,4 +137,5 @@ The track asks for an agent that keeps sources, notes and deadlines in order. Th
 | 26 Nov | Entered on the Research & Study track for the prize money. |
 | 27 Nov | The core moved from venue changes to keeping each course in order (Classboard already holds venues). Name kept as Homing. Build started 19:21 UTC. |
 | 27 Nov | Models: Meta's API with leftover credit, through any OpenAI-style endpoint ([ADR 0002](adr/0002-model-access.md)). |
+| 28 Nov | The class group exported (21,637 messages). The keyword count now shows deadline or change messages in every recent week. When the official group is missing, its news is taken from the announcements group, the rep's posts and relayed messages. The timetable comes from a Classboard screenshot. |
 | 28 Nov | Docs set up in the Homing Python pattern. Architecture fixed ([01](01-architecture.md)). Weekdays corrected: 30 Nov is a Monday. The build slices are in [10](10-build-slices.md). |
