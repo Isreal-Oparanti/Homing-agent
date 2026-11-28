@@ -7,6 +7,7 @@ Models propose, code decides ([ADR 0003](adr/0003-proof-rule.md)). Everything in
 - A quote is accepted only if it appears in the message it cites. Before comparing, both are normalised: spacing, curly vs straight quote marks, case.
 - Quotes of 12 characters or more may match at a fuzzy score of 92 or above, which absorbs small typos the model "fixed". Shorter quotes must match exactly.
 - The accepted quote is the **original text** from the message, not the model's version.
+- A quote may also come from the message's **file lines** (`[document attached: CSC505 Week 6.pdf]`), because that's what the model was shown. In the E1 run on 28 Nov, every quote that wasn't word for word in the message text was a file line (Ember 10, Spark 13), plus one that differed only in spacing. **No quote was invented.**
 
 ## Dates (`verify/dates.py`)
 
