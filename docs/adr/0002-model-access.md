@@ -7,7 +7,7 @@ Isreal can't pay for a new API key. He has leftover credit on Meta's API from th
 
 ## Decision
 - One gateway that speaks OpenAI-style chat completions, configured by `MODEL_BASE_URL`, `MODEL_API_KEY`, `MODEL_SORT` and `MODEL_JUDGE`.
-- We build and test with `muse-ember-1.0` (sorting) and `muse-spark-1.3` (judgment).
+- We build and test with `muse-spark-1.3` for both sorting and judgment. `muse-ember-1.0` was faster, but it missed 3 of 14 deadlines in eval E1 (28 Nov).
 - Judges can use any OpenAI-style key they have, a free local model through Ollama, or **mock mode** (`homing replay --mock`), which answers from a recorded cache of the made-up class.
 - AGENT.md names the models we actually used.
 

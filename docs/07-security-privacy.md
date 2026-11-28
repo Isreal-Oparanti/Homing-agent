@@ -5,7 +5,8 @@ Homing reads other people's words: classmates who never signed up for it. That s
 ## Classmates' messages
 
 - **Real exports stay outside the repo**, in `HOMING_DATA_DIR`. `.gitignore` also blocks `WhatsApp Chat*`, `_chat.txt`, `*.zip`, `/data/` and `.homing/` as a safety net.
-- **Masked before any model sees them:** names become stable stand-ins, and phone and matric numbers become `[number]` (`privacy.py`, the gateway).
+- **Masked before any model sees them:** senders' names become stable stand-ins, and phone numbers become `[number 1]` (`privacy.py`, the gateway).
+  - **Known gap, found in E1 on 28 Nov:** names written inside messages (a list of students, "Eniola's logbook") and matric numbers like `MEE/2021/007` weren't masked. They reached Meta's models and Claude. The fix is part of slice S3. Until then, only sort what's needed.
 - **Real traces stay in `.homing/traces/`.** Only traces from the made-up class are committed.
 - **Nothing real goes in the demo video.** The video uses the Telegram test group, where everyone has agreed to take part, and the made-up class.
 - **We respect Advanced Chat Privacy.** If a group has it on, we ask the admin, and if they say no we leave the group alone. No screenshots, no copying messages out.

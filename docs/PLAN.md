@@ -137,5 +137,6 @@ The track asks for an agent that keeps sources, notes and deadlines in order. Th
 | 26 Nov | Entered on the Research & Study track for the prize money. |
 | 27 Nov | The core moved from venue changes to keeping each course in order (Classboard already holds venues). Name kept as Homing. Build started 19:21 UTC. |
 | 27 Nov | Models: Meta's API with leftover credit, through any OpenAI-style endpoint ([ADR 0002](adr/0002-model-access.md)). |
+| 28 Nov | Eval E1: Spark sorts (0 of 14 deadlines missed); Ember failed the pass mark (3 missed). Claude graded it because there was no time. Both models read the Classboard timetable perfectly. Masking gap found (names in text, matric numbers); it's fixed in S3. |
 | 28 Nov | The class group exported (21,637 messages). The keyword count now shows deadline or change messages in every recent week. When the official group is missing, its news is taken from the announcements group, the rep's posts and relayed messages. The timetable comes from a Classboard screenshot. |
 | 28 Nov | Docs set up in the Homing Python pattern. Architecture fixed ([01](01-architecture.md)). Weekdays corrected: 30 Nov is a Monday. The build slices are in [10](10-build-slices.md). |

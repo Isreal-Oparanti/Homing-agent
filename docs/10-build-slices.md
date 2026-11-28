@@ -23,7 +23,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 | — | Repo, docs, WhatsApp reader, `homing stats` | Fri 27 | — | P0 | **done** |
 | S0 | Model check | Sat 28 | 0.5 | P0 | **done** ([results](06-models.md#s0-results-28-nov-20-made-up-class-messages-scriptssmoke_modelspy)) |
 | S1 | Foundations: config, store, trace, gateway, clock, replay | Sat 28 | 4 | P0 | **done** ([step 3](steps/03-foundations.md)) |
-| S2 | Sorter + eval E1 | Sat 28 | 3 | P0 | |
+| S2 | Sorter + eval E1 | Sat 28 | 3 | P0 | **done**: Spark sorts ([E1](08-testing-evals.md#e1--the-sorter-slice-s2), [step 4](steps/04-sorter.md)) |
 | S3 | Verify: quotes, dates, injection, policy | Sat 28 | 3 | P0 | |
 | S4 | Library | Sat 28 | 1.5 | P0 | |
 | S5 | Deadlines, evidence rules, calendar | Sat 28 | 3 | P0 | |
@@ -79,7 +79,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 
 ### S3 · Verify
 - **Estimate:** 3h
-- **Builds:** `verify/quotes.py`, `dates.py`, `injection.py`, `policy.py`.
+- **Builds:** `verify/quotes.py`, `dates.py`, `injection.py`, `policy.py`, and **stronger masking**. E1 showed that names written inside message text, and matric numbers like `MEE/2021/007`, reached the model unmasked. Mask matric numbers, and names in lists, before S3 is done.
 - **Done when:** sortings on the real export are checked, and the dropped ones are traced with their reason.
 - **Proved by:** the date golden table; quote edge cases; policy blocks.
 

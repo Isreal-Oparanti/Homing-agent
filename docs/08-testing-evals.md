@@ -39,6 +39,25 @@ Run everything with `uv run pytest`. It must stay under 10 seconds.
 
 **Pass mark:** no more than 1 in 10 real deadlines or changes missed. **(set before looking, 28 Nov)**
 
+**Result, 28 Nov** (run `r_20261128T083651Z_e677`, 200 messages):
+
+| | Ember 1.0 | Spark 1.3 |
+|---|---|---|
+| Right overall | 193 / 200 (96%) | 190 / 200 (95%) |
+| Real deadlines missed | **3 of 14 (21%), FAIL** | **0 of 14 (0%), PASS** |
+| False deadlines | 1 | 3 |
+| Notes (material) found | 12 / 15 | 14 / 15 |
+| Noise right | 150 / 151 | 142 / 151 |
+| Time, tokens out | 76 s, 15,550 | 205 s, 26,841 |
+
+**Decision:** Spark sorts. Missing a deadline is the costly error, and the pass mark was set before looking.
+
+**What this result can't tell us:**
+- **Claude graded it, not Isreal,** because there was no time. It's a third model's judgment, not ground truth. Four rows were guesses from context (media left out), and they're marked in the sheet.
+- **There were no `change` messages in the sample at all,** so changes are untested. Test them on the made-up class in S5 and S11.
+- **14 deadlines is a small number.** One more miss changes Spark's rate by 7 points.
+- **Spark's extra mistakes are noise labelled as detail or material.** That means more clutter in briefs. The alert rules and the code checks absorb some of it.
+
 ### E2 · Evidence rules (slice S5)
 
 Every real conflict found in the exports, plus five made-up ones: does the status match what Isreal would have done?

@@ -58,8 +58,8 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 ## Models
 
 - Built and tested with Meta's models through `https://api.meta.ai/v1`:
-  - `muse-ember-1.0` sorts every message (fast and cheap, thousands of calls);
-  - `muse-spark-1.3` weighs disagreements and writes the briefs (a few calls a day).
+  - `muse-spark-1.3` sorts every message, weighs disagreements and writes the briefs;
+  - `muse-ember-1.0` was evaluated for sorting. It was 2.7× faster, but it missed 3 of 14 real deadlines, against Spark's 0 ([eval E1](docs/08-testing-evals.md#e1--the-sorter-slice-s2)).
 - Any OpenAI-style chat completions service works instead. Set `MODEL_BASE_URL`, `MODEL_API_KEY`, `MODEL_SORT` and `MODEL_JUDGE` in `.env`.
 - No fine-tuning.
 
