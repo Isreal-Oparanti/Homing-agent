@@ -11,6 +11,7 @@ import sqlite3
 from datetime import datetime, tzinfo
 
 from homing.privacy import Masker
+from homing.verify.people import People
 
 _BASIS = {
     "first_hand": "heard it first-hand",
@@ -33,8 +34,10 @@ def explain(
     tz: tzinfo,
     *,
     masker: Masker | None = None,
+    people: People | None = None,
 ) -> str:
     name = masker.add_name if masker else (lambda n: n)
+    people = people or People()
     text = masker.mask if masker else (lambda t: t)
     title = f"{deadline['course']} {deadline['item']}"
     status = deadline["status"]
@@ -56,7 +59,7 @@ def explain(
     lines = [head]
     for claim in claims:
         sent = datetime.fromisoformat(claim["sent_at"].replace("Z", "+00:00")).astimezone(tz)
-        who = name(claim["sender"]) or "someone"
+        who = (name(claim["sender"]) or "someone") + people.tag(claim["sender"])
         lines.append(
             f"- {_when(claim['due_at'], tz) if claim['due_at'] else (claim['due_text'] or 'no date')}: "
             f"{who}, {sent:%a %H:%M}, {_BASIS.get(claim['basis'], claim['basis'])}: "

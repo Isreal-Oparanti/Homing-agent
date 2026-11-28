@@ -39,6 +39,7 @@ class Evidence:
     relayed_official: bool = False
     lecturer_quoted: bool = False
     has_document: bool = False
+    trusted: bool = False  # a classmate the student said they trust on dates (never a rep)
 
     @property
     def position(self) -> str | None:
@@ -80,6 +81,8 @@ def _base_weight(claim: Evidence, claims: list[Evidence]) -> int:
         weight += 1
     if claim.has_document:
         weight += 2
+    if claim.trusted:
+        weight += 1  # one input among the others: it never makes a claim "backed"
     agreeing = {
         other.sender
         for other in claims

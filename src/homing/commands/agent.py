@@ -13,6 +13,7 @@ from homing.audit.trace import Trace, new_run_id
 from homing.clock import RealClock
 from homing.config import load_settings
 from homing.store.repo import Store
+from homing.verify.people import People
 
 
 def run() -> int:
@@ -33,7 +34,7 @@ def run() -> int:
     return 0 if result.status in ("finished", "stopped") else 1
 
 
-def setup(images: list[str], *, days: int, sets: list[str], finish_now: bool, mask: bool) -> int:
+def setup(images: list[str], *, days: int, sets: list[str], finish_now: bool, mask: bool, people: bool = False) -> int:
     from homing.agent import setup as setup_mod
     from homing.agent.deadlines import DeadlineBook
     from homing.llm.gateway import Gateway, ModelError
@@ -56,8 +57,30 @@ def setup(images: list[str], *, days: int, sets: list[str], finish_now: bool, ma
                     values = [setup_mod.normalize_course(v) or v for v in values]
                 store.set_profile(key, values, sure=True)
                 trace.emit("setup", f"the student set {key}", key=key, count=len(values))
-                shown = ", ".join(values) if key != "reps" or not mask else f"{len(values)} name(s)"
+                shown = ", ".join(values) if key not in ("reps", "trusted") or not mask else f"{len(values)} name(s)"
                 print(f"Saved {key}: {shown or '(none)'}")
+            if any(item.partition("=")[0].strip() in ("reps", "trusted") for item in sets):
+                count = DeadlineBook(store, trace, RealClock(), Calendar(settings.calendar_path, settings.home, store),
+                                     ZoneInfo(settings.timezone)).rebuild()
+                print(f"Deadlines re-weighed from {count} claims with the new reps and trusted classmates.")
+        elif people:
+            # Re-check who the reps are, after setup: a suggestion only, never an overwrite.
+            year = setup_mod.default_since(store, 365)
+            official = store.get_profile("official_channels", []) or setup_mod.guess_official_channels(store, year).value
+            guess = setup_mod.guess_reps(store, official, setup_mod.default_since(store, days), official_since=year)
+            masker = Masker() if mask else None
+            names = [masker.add_name(n) if masker else n for n in guess.value]
+            print(f"Likely reps, best first: {', '.join(names) or 'nobody stands out'} ({guess.why}).")
+            busiest = setup_mod.informants(store, year)
+            if busiest:
+                print("Who posts the most deadlines, changes and class updates (a rep who never posts in the "
+                      "announcements group, or someone you trust, may be here):")
+                for person, count in busiest:
+                    print(f"  {masker.add_name(person) if masker else person}: {count}")
+            current = store.get_profile("reps", [])
+            print(f"Saved now: {len(current)} rep(s). To use these: homing setup --set reps=NAME,NAME")
+            store.set_profile("reps_suggested", guess.value, sure=False)
+            trace.emit("setup", "re-checked the reps", suggested=len(guess.value), saved=len(current))
         elif setup_mod.setup_finished(store):
             print("Setup is already finished, so Homing won't ask again. Use --set to correct something.")
         else:
@@ -130,7 +153,8 @@ def deadlines(*, rebuild: bool, evidence: bool, mask: bool) -> int:
         if not rows:
             print("No deadlines yet.")
         for row in rows:
-            text = explain(row, store.claims_for(row["id"]), tz, masker=masker)
+            text = explain(row, store.claims_for(row["id"]), tz, masker=masker,
+                           people=People.of(store.get_profile("reps", []), store.get_profile("trusted", [])))
             print(text if evidence else text.splitlines()[0] + f"  [{row['status']}, {row['claim_count']} claim(s)]")
             if evidence:
                 print()

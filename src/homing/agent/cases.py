@@ -273,7 +273,7 @@ class CaseRunner:
         for claim in claims:
             due = (datetime.fromisoformat(claim["due_at"].replace("Z", "+00:00")).astimezone(self.tz)
                    .strftime("%a %d %b %Y %H:%M") if claim["due_at"] else "no date")
-            rep = " (rep)" if claim["sender"] in tools.reps else ""
+            rep = tools.people.tag(claim["sender"])
             lines.append(f"- [{claim['message_id']}] {tools.sender(claim['sender'])}{rep}, "
                          f"{_BASIS.get(claim['basis'], claim['basis'])}, {claim['channel']}: "
                          f"\"{tools.chat(claim['quote'][:200])}\" -> {due}")

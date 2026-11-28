@@ -74,7 +74,8 @@ def test_summary_asks_only_about_unsure_things_and_masks_names(tmp_path):
     ]
     text, questions = summary(guesses, Masker())
     assert "Ada Rep" not in text and "Person 01" in text
-    assert len(questions) == 1 and "MTH 302" in questions[0]
+    assert len(questions) == 2 and "MTH 302" in questions[0]
+    assert questions[1].startswith("Optional: anyone in your class whose word on dates you usually trust?")
     assert "won't ask again" in text
 
 

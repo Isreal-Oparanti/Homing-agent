@@ -29,6 +29,7 @@ from homing.records import Attachment, AttachmentKind, Message
 from homing.store.repo import Store
 from homing.verify.dates import parse_due
 from homing.verify.injection import screen
+from homing.verify.people import People
 from homing.verify.quotes import contains, find_in_text, find_quote, mentions_course, message_lines
 
 TOOLS = CASE_TOOLS
@@ -75,7 +76,7 @@ class CaseTools:
         self.book = book
         self.now = now
         self.searched = False
-        self.reps = set(store.get_profile("reps", []))
+        self.people = People.of(store.get_profile("reps", []), store.get_profile("trusted", []))
         # Everything found this run, so the planner never loses a result to a later search
         # (the first real case re-ran a search because only the last two results were shown).
         self.seen: dict[str, str] = {}
@@ -93,9 +94,8 @@ class CaseTools:
 
     def who(self, message: Message) -> str:
         """For the notebook and the kit (unmasked, on the student's own machine)."""
-        rep = " (rep)" if message.sender in self.reps else ""
         when = message.sent_at.astimezone(self.tz).strftime("%a %d %b")
-        return f"{message.sender or 'someone'}{rep}, {message.channel}, {when}"
+        return f"{message.sender or 'someone'}{self.people.tag(message.sender)}, {message.channel}, {when}"
 
     # Dispatch
 

@@ -74,15 +74,29 @@ def guess_official_channels(store: Store, since: datetime) -> Guess:
     )
 
 
+MIN_REP_POSTS = 3  # posts in the announcements group that make someone a likely rep too
+MIN_REP_SHARE = 0.05  # ...and their share of its posts. Low on purpose: the student confirms the list,
+# so missing a rep costs more than suggesting one (Isreal's second most active official poster had 6%).
+
+
 def guess_reps(
     store: Store, official: list[str], since: datetime, official_since: datetime | None = None
 ) -> Guess:
-    """The person who posts in the official group, or else who posts the most useful messages."""
+    """Every likely class rep, best first. A class usually has more than one.
+
+    The first is whoever scores highest (posts in the official group count 3, useful
+    messages anywhere 1). Anyone else who posts regularly in the official group (at least
+    MIN_REP_POSTS posts and MIN_REP_SHARE of them) is a likely rep too. It's sure only
+    when one person stands out by far and nobody else posts there regularly; otherwise
+    the student is asked once to confirm the list.
+    """
     scores: Counter[str] = Counter()
+    official_posts: Counter[str] = Counter()
     for channel in official:
         for message in _people(store.messages(channel)):
             if message.sent_at >= (official_since or since):
                 scores[message.sender] += 3
+                official_posts[message.sender] += 1
     for row in store.verified_sortings(("deadline", "change", "class_update", "material")):
         message = store.message(row["message_id"])
         if message and message.sender and message.sent_at >= since:
@@ -90,14 +104,31 @@ def guess_reps(
     if not scores:
         return Guess("reps", [], False, "nobody stands out yet")
     (top, top_score), *rest = scores.most_common()
-    runner_up = rest[0][1] if rest else 0
-    sure = bool(official) and top_score >= 2 * max(runner_up, 1)
+    reps = [top]
+    total = sum(official_posts.values())
+    for name, posts in official_posts.most_common():
+        if name != top and posts >= MIN_REP_POSTS and posts / total >= MIN_REP_SHARE:
+            reps.append(name)
+    runner_up = next((score for name, score in rest if name not in reps), 0)
+    sure = bool(official) and len(reps) == 1 and top_score >= 2 * max(runner_up, 1)
+    also = f"; {len(reps) - 1} more post regularly in the official group" if len(reps) > 1 else ""
     return Guess(
         "reps",
-        [top],
+        reps,
         sure=sure,
-        why=f"posts in the official group and useful messages score {top_score}, next best {runner_up}",
+        why=f"the top scores {top_score} for official posts and useful messages, next best {runner_up}{also}",
     )
+
+
+def informants(store: Store, since: datetime, top: int = 6) -> list[tuple[str, int]]:
+    """Who posts the most deadlines, changes and class updates: where the student spots
+    a rep who never posts in the announcements group, or a classmate they trust."""
+    counts: Counter[str] = Counter()
+    for row in store.verified_sortings(("deadline", "change", "class_update")):
+        message = store.message(row["message_id"])
+        if message and message.sender and message.sent_at >= since:
+            counts[message.sender] += 1
+    return counts.most_common(top)
 
 
 def guess_courses(store: Store, timetable: list[dict], since: datetime, minimum: int = 5) -> Guess:
@@ -177,12 +208,18 @@ def summary(guesses: list[Guess], masker: Masker | None = None) -> tuple[str, li
     lines.append(f"Official voice: {len(official.value)} announcements group(s) ({official.why}).")
     reps = by_key["reps"]
     if reps.value:
-        who = name(reps.value[0])
-        lines.append(f"Class rep: {who} ({reps.why}).")
+        names = [name(rep) for rep in reps.value]
+        joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        lines.append(f"Class rep{'s' if len(names) > 1 else ''}: {joined} ({reps.why}).")
         if not reps.sure:
-            questions.append(f"Is {who} your class rep? If not, who is?")
+            ask = f"Is {joined} your class rep?" if len(names) == 1 else f"Are {joined} your class reps?"
+            questions.append(f"{ask} If not, who are they? (homing setup --set reps=NAME,NAME)")
     else:
-        questions.append("Who is your class rep?")
+        questions.append("Who are your class reps? (homing setup --set reps=NAME,NAME)")
+    questions.append(
+        "Optional: anyone in your class whose word on dates you usually trust? I'll give their messages a "
+        "little extra weight, never more than a rep's. (homing setup --set trusted=NAME,NAME)"
+    )
 
     if questions:
         lines.append("I need you to answer " + ("this:" if len(questions) == 1 else f"{len(questions)} things:"))

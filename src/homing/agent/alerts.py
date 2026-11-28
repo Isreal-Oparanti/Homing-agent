@@ -27,6 +27,7 @@ async def alert_if_needed(change: Change, store, notifier, clock, tz) -> bool:
         clock.now(),
         before_planning=change.before_planning,
         reps=store.get_profile("reps", []),
+        trusted=store.get_profile("trusted", []),
     )
     return await notifier.send(text, kind="alert")
 

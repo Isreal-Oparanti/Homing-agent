@@ -19,6 +19,8 @@ import sqlite3
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta, tzinfo
 
+from homing.verify.people import People
+
 _BASIS = {
     "first_hand": "was there",
     "passed_on": "passing it on",
@@ -69,9 +71,10 @@ def title(course: str, item: str) -> str:
     return work if course == "General" else f"{course} {work}"
 
 
-def who(claim: sqlite3.Row | dict, reps: Iterable[str] = ()) -> str:
+def who(claim: sqlite3.Row | dict, reps: Iterable[str] = (), trusted: Iterable[str] = ()) -> str:
+    """'Ada (rep)', 'Kemi (trusted)' or just the name."""
     sender = claim["sender"] or "someone"
-    return f"{sender} (rep)" if sender in set(reps) else sender
+    return sender + People.of(reps, trusted).tag(claim["sender"])
 
 
 def quote(text: str, limit: int = 220) -> str:
@@ -113,9 +116,10 @@ def alert(
     *,
     before_planning: str | None = None,
     reps: Iterable[str] = (),
+    trusted: Iterable[str] = (),
 ) -> str:
     """The message for a deadline that can't wait for the next brief."""
-    reps = list(reps)
+    reps, trusted = list(reps), list(trusted)
     name = esc(title(deadline["course"], deadline["item"]))
     planning = parse(deadline["planning_due_at"])
     due = when(planning, tz, now) if planning else "no date yet"
@@ -128,7 +132,7 @@ def alert(
             best = _strongest(group)
             others = len({c["sender"] for c in group}) - 1
             extra = {0: "", 1: ", 1 other agrees"}.get(others, f", {others} others agree")
-            lines.append(f"• <b>{esc(when(moment, tz))}</b>: {esc(who(best, reps))}, {_BASIS.get(best['basis'], 'no source given')}{extra}")
+            lines.append(f"• <b>{esc(when(moment, tz))}</b>: {esc(who(best, reps, trusted))}, {_BASIS.get(best['basis'], 'no source given')}{extra}")
         lines += [
             "",
             f"👉 <b>Plan for {esc(due)}</b> for now. Early costs you nothing; late costs marks.",
@@ -145,7 +149,7 @@ def alert(
             f"❌ <b>{name}: cancelled</b>",
             "",
             quote(best["quote"]),
-            f"— {esc(who(best, reps))}, {esc(best['channel'])}",
+            f"— {esc(who(best, reps, trusted))}, {esc(best['channel'])}",
             "",
             "I've kept it on your calendar, marked cancelled, just in case.",
         ])
@@ -155,7 +159,7 @@ def alert(
             f"✅ <b>Settled: {name} is {esc(due)}</b>",
             "",
             quote(best["quote"]),
-            f"— {esc(who(best, reps))}, {esc(best['channel'])}",
+            f"— {esc(who(best, reps, trusted))}, {esc(best['channel'])}",
             "",
             "Calendar updated ✅",
         ])
@@ -167,7 +171,7 @@ def alert(
             f"Now due <b>{esc(due)}</b>" + (f" (was {esc(when(was, tz))})" if was else ""),
             "",
             quote(newest["quote"]),
-            f"— {esc(who(newest, reps))}, {esc(newest['channel'])}",
+            f"— {esc(who(newest, reps, trusted))}, {esc(newest['channel'])}",
             "",
             "Calendar updated ✅",
         ])
@@ -177,7 +181,7 @@ def alert(
         f"Due <b>{esc(due)}</b>",
         "",
         quote(best["quote"]),
-        f"— {esc(who(best, reps))}, {esc(best['channel'])}",
+        f"— {esc(who(best, reps, trusted))}, {esc(best['channel'])}",
         "",
         "On your calendar ✅",
     ])

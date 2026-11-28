@@ -39,7 +39,8 @@ In `verify/evidence.py`. Each verified claim gets a **weight**:
 
 | Evidence | Points |
 |---|---|
-| Posted in the official channel, or by the rep | 3 |
+| Posted in the official channel, or by a rep (any of them) | 3 |
+| From a classmate the student said they trust on dates (never a rep) | +1, and it never makes a position "backed" |
 | Relayed from the official group ("as posted on the official group…") | 2 **(confirm)** |
 | Lecturer quoted first-hand ("Dr Ade said in class today…") | +1 |
 | First-hand from a classmate (`basis=first_hand`) | 2 |

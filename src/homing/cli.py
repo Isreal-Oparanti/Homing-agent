@@ -53,9 +53,10 @@ def build_parser() -> argparse.ArgumentParser:
     setup.add_argument("--timetable", nargs="+", default=[], help="Timetable screenshot(s)")
     setup.add_argument("--days", type=int, default=120, help="How far back to look")
     setup.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
-                       help="Correct a guess: reps=NAME, courses=CSC 505,CSC 515, official_channels=GROUP")
+                       help="Correct a guess: reps=NAME,NAME, trusted=NAME,NAME, courses=CSC 505,CSC 515, official_channels=GROUP")
     setup.add_argument("--finish", action="store_true", help="Confirm and finish; Homing won't ask again")
     setup.add_argument("--mask", action="store_true", help="Mask names in the output")
+    setup.add_argument("--people", action="store_true", help="Re-check who the class reps are (suggests, never overwrites)")
 
     deadlines = commands.add_parser("deadlines", help="List deadlines with their status and evidence.")
     deadlines.add_argument("--rebuild", action="store_true", help="Recompute every deadline from the checked labels")
@@ -133,7 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         return agent.run()
     if args.command == "setup":
-        return agent.setup(args.timetable, days=args.days, sets=args.set, finish_now=args.finish, mask=args.mask)
+        return agent.setup(args.timetable, days=args.days, sets=args.set, finish_now=args.finish, mask=args.mask,
+                           people=args.people)
     if args.command == "deadlines":
         return agent.deadlines(rebuild=args.rebuild, evidence=args.evidence, mask=args.mask)
     if args.command == "library":

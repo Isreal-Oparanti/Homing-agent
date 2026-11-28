@@ -19,6 +19,7 @@ from homing.store.repo import Store
 from homing.tools.calendar import Calendar
 from homing.verify.evidence import CANCELS, LECTURER_SAID, OFFICIAL_RELAY, Decision, Evidence, decide
 from homing.verify.labels import CheckedSorting
+from homing.verify.people import People
 
 GENERAL = "General"
 JOIN_WINDOW = timedelta(days=10)  # (confirm on more real data)
@@ -161,7 +162,7 @@ class DeadlineBook:
         deadline = self.store.deadline(deadline_id)
         rows = self.store.claims_for(deadline_id)
         officials = set(self.store.get_profile("official_channels", []))
-        reps = set(self.store.get_profile("reps", []))
+        people = People.of(self.store.get_profile("reps", []), self.store.get_profile("trusted", []))
         evidence = []
         for row in rows:
             attachments = json.loads(row["attachments"])
@@ -173,10 +174,11 @@ class DeadlineBook:
                     due_at=datetime.fromisoformat(row["due_at"].replace("Z", "+00:00")) if row["due_at"] else None,
                     basis=row["basis"],
                     cancels=row["direction"] == "less_work" and bool(CANCELS.search(row["quote"])) and not row["due_at"],
-                    from_official=row["channel"] in officials or row["sender"] in reps,
+                    from_official=row["channel"] in officials or people.is_rep(row["sender"]),
                     relayed_official=bool(OFFICIAL_RELAY.search(row["text"])),
                     lecturer_quoted=bool(LECTURER_SAID.search(row["text"])),
                     has_document=any(a.get("kind") in ("document", "image") for a in attachments),
+                    trusted=people.is_trusted(row["sender"]) and row["channel"] not in officials,
                 )
             )
         decision = decide(evidence, self.clock.now())
