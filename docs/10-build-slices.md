@@ -22,7 +22,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 |---|---|---|---|---|---|
 | — | Repo, docs, WhatsApp reader, `homing stats` | Fri 27 | — | P0 | **done** |
 | S0 | Model check | Sat 28 | 0.5 | P0 | **done** ([results](06-models.md#s0-results-28-nov-20-made-up-class-messages-scriptssmoke_modelspy)) |
-| S1 | Foundations: config, store, trace, gateway, clock, replay | Sat 28 | 4 | P0 | |
+| S1 | Foundations: config, store, trace, gateway, clock, replay | Sat 28 | 4 | P0 | **done** ([step 3](steps/03-foundations.md)) |
 | S2 | Sorter + eval E1 | Sat 28 | 3 | P0 | |
 | S3 | Verify: quotes, dates, injection, policy | Sat 28 | 3 | P0 | |
 | S4 | Library | Sat 28 | 1.5 | P0 | |
@@ -67,8 +67,9 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
   - `clock.py`;
   - `sources/replay.py`;
   - `agent/loop.py` with sources → queue → pipeline (store only).
-- **Done when:** `homing replay <real export> --speed 1000` stores every message once, writes a trace, and a second replay adds nothing.
+- **Done when:** `homing replay <real exports>` stores every message once, writes a trace, and a second replay adds nothing.
 - **Proved by:** store dedupe; gateway cache hit; masking round trip; the budget stop.
+- **Result (28 Nov):** 10,371 messages from the three real exports were stored in 5.4 s. The second replay stored 0. The trace has 10,373 lines. All 39 tests pass.
 
 ### S2 · Sorter + eval E1
 - **Estimate:** 3h, plus Isreal's grading

@@ -36,13 +36,14 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `records.py` | The one record shape every input becomes | built |
 | `sources/whatsapp.py` | Reads WhatsApp exports: Android and iPhone, `.txt`, `.zip` or a folder | built |
 | `stats.py` · `privacy.py` | Counts what's in exports; masks names and numbers | built |
-| `store/` · `config.py` · `clock.py` | SQLite state, settings, the real and fast clocks | planned |
-| `sources/telegram.py` · `drop_folder.py` · `replay.py` | Live groups; emails, web pages, PDFs and transcripts; replays | planned |
+| `store/` · `config.py` · `clock.py` | SQLite state, settings, the real and fast clocks | built |
+| `sources/replay.py` · `agent/loop.py` | Replays exports through the pipeline in time order; the run with its kill switch | built (storing only) |
+| `sources/telegram.py` · `drop_folder.py` | Live groups; emails, web pages, PDFs and transcripts | planned |
 | `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | planned |
 | `tools/` | The only code that acts: library, calendar, messages to the student | planned |
 | `verify/` | Quote checks, date parsing, evidence rules, injection screen, policy | planned |
-| `llm/gateway.py` | One model gateway: masking, cache, budget, retries, accounting | planned |
-| `audit/` | Trace, live view, kill switch | planned |
+| `llm/gateway.py` | One model gateway: masking, cache, budget, retries, accounting | built |
+| `audit/` | Trace and kill switch (built); live view (planned) | partly built |
 
 ## Tools and permissions
 

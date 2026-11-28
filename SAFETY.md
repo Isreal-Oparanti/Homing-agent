@@ -16,7 +16,9 @@ Each item says whether it's **built** or **planned**. Don't count a planned item
 
 ## Kill switch
 
-One action stops everything mid-run: `homing stop`, or `/stop` sent by the student to the bot. Pending tool calls are cancelled, not finished, and the stop is written to the audit trail. _Planned, and shown in the demo._
+One action stops everything mid-run: `homing stop`, or `/stop` sent by the student to the bot. Pending tool calls are cancelled, not finished, and the stop is written to the audit trail. A new run refuses to start until `homing stop --clear`.
+
+_`homing stop` is built and tested: it cancels a running replay mid-way and writes `run_stopped`. `/stop` on Telegram is planned, and both will be shown in the demo._
 
 ## Live monitoring
 
@@ -24,7 +26,9 @@ A terminal view of the current step, each tool call, each decision with its reas
 
 ## Audit trail
 
-Every run writes a trace, one JSON line per step. It records what the agent saw (message ids), what it decided and why, which tool it called with which arguments, what came back, and the tokens used. Real runs keep their traces in `.homing/traces/`, because they hold classmates' words. Traces from the made-up class are committed in `traces/`. The event types are in [docs/02-data-model.md](docs/02-data-model.md#trace-events). _Planned._
+Every run writes a trace, one JSON line per step. It records what the agent saw (message ids), what it decided and why, which tool it called with which arguments, what came back, and the tokens used. Real runs keep their traces in `.homing/traces/`, because they hold classmates' words. Traces from the made-up class are committed in `traces/`. The event types are in [docs/02-data-model.md](docs/02-data-model.md#trace-events). Every model call is also kept in the database with its tokens, time and attempts.
+
+_The trace is built and written by every run today. Decision and tool events arrive with the slices that make decisions._
 
 ## Trap Pack
 

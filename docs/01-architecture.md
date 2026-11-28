@@ -67,9 +67,9 @@ flowchart LR
 | `homing stats PATH…` | Counts messages, documents and course codes in exports. Prints no names or text. **Built.** |
 | `homing setup --from PATH…` | Reads history and works out the courses, official group, rep and timetable, then asks the student once. |
 | `homing run` | The live agent: Telegram, the drop folder, the scheduler. |
-| `homing replay PATH --speed N` | Feeds an export or the made-up class through the same pipeline on a fast clock. With `--mock`, the model answers come from a recording, so no key is needed. |
+| `homing replay PATH… [--speed N]` | Feeds exports or the made-up class through the same pipeline, in time order. `--speed 0` (the default) runs as fast as possible; `--speed 600` runs ten simulated minutes a second. Quiet gaps over `--max-gap-hours` (12) are skipped. With `--mock` (S11), the model answers come from a recording, so no key is needed. **Built (storing only).** |
 | `homing watch` | The live view: follows the current trace in a second terminal. |
-| `homing stop` | The kill switch. |
+| `homing stop [--clear]` | The kill switch. `--clear` lets runs start again. **Built.** |
 
 ## Core flows
 

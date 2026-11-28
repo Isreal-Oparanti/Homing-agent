@@ -31,13 +31,15 @@ Times are stored in UTC as ISO 8601 text. The original words are always kept bes
 
 ## Trace events
 
-Each line of `traces/<run-id>.jsonl` is one event:
+Each line of `traces/<run-id>.jsonl` is one event (`audit/trace.py`, **built**):
 
 ```json
-{"t": "2026-11-28T10:02:11Z", "run": "r_0001", "seq": 41, "type": "decision",
- "message_id": "9f2c…", "summary": "CSC 505 assignment disputed: Thu vs Fri",
- "detail": {"claims": ["c_12", "c_15"], "planning_due_at": "2026-12-04T23:59:00+01:00"}}
+{"t": "2026-12-01T10:02:11Z", "wall": "2026-11-28T10:02:11Z", "run": "r_20261128T100200Z_a430",
+ "seq": 41, "type": "decision", "summary": "CSC 505 assignment disputed: Thu vs Fri",
+ "detail": {"message_id": "9f2c…", "claims": [12, 15], "planning_due_at": "2026-12-04T22:59:00Z"}}
 ```
+
+`t` is the agent's clock, which is simulated in a replay. `wall` is the real time the line was written.
 
 | `type` | Written when |
 |---|---|

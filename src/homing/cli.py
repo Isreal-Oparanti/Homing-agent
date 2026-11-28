@@ -1,11 +1,14 @@
-"""Command line: `homing <command>`."""
+"""Command line: `homing <command>`. See docs/01-architecture.md#commands."""
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import sys
 from collections import Counter
 
+from homing.audit.killswitch import StopActive, clear_stop, request_stop
+from homing.config import load_settings
 from homing.sources.whatsapp import ExportError, read_export
 from homing.stats import ChannelStats, format_stats, summarize
 
@@ -28,18 +31,57 @@ def main(argv: list[str] | None = None) -> int:
         "Prints no names and no message text.",
     )
     stats_command.add_argument("paths", nargs="+", help="Export .txt files, .zip files or folders")
-    order = stats_command.add_mutually_exclusive_group()
-    order.add_argument("--day-first", action="store_true", help="Dates are written day/month/year")
-    order.add_argument("--month-first", action="store_true", help="Dates are written month/day/year")
+    _add_date_order(stats_command)
     stats_command.add_argument(
         "--mask-groups", action="store_true", help="Show groups as Group 1, Group 2 and so on"
     )
 
+    replay_command = commands.add_parser(
+        "replay", help="Feed exports through the pipeline in time order, on a fast clock."
+    )
+    replay_command.add_argument("paths", nargs="+", help="Export .txt files, .zip files or folders")
+    replay_command.add_argument(
+        "--speed",
+        type=float,
+        default=0.0,
+        help="How many times faster than real time. 0 (the default) means as fast as possible.",
+    )
+    replay_command.add_argument(
+        "--max-gap-hours",
+        type=float,
+        default=12.0,
+        help="Quiet gaps longer than this are skipped instead of waited out.",
+    )
+    _add_date_order(replay_command)
+
+    stop_command = commands.add_parser("stop", help="The kill switch: stop any running agent now.")
+    stop_command.add_argument(
+        "--clear", action="store_true", help="Turn the kill switch off so runs can start again."
+    )
+
     args = parser.parse_args(argv)
+    day_first = _day_first(args) if hasattr(args, "day_first") else None
     if args.command == "stats":
-        day_first = True if args.day_first else False if args.month_first else None
         return _stats(args.paths, day_first=day_first, mask_groups=args.mask_groups)
+    if args.command == "replay":
+        return _replay(args.paths, speed=args.speed, max_gap_hours=args.max_gap_hours, day_first=day_first)
+    if args.command == "stop":
+        return _stop(clear=args.clear)
     return 2
+
+
+def _add_date_order(command: argparse.ArgumentParser) -> None:
+    order = command.add_mutually_exclusive_group()
+    order.add_argument("--day-first", action="store_true", help="Dates are written day/month/year")
+    order.add_argument("--month-first", action="store_true", help="Dates are written month/day/year")
+
+
+def _day_first(args: argparse.Namespace) -> bool | None:
+    if args.day_first:
+        return True
+    if args.month_first:
+        return False
+    return None
 
 
 def _stats(paths: list[str], *, day_first: bool | None, mask_groups: bool) -> int:
@@ -68,3 +110,32 @@ def _stats(paths: list[str], *, day_first: bool | None, mask_groups: bool) -> in
         print(f"  documents shared: {total_documents}")
         print(f"  messages naming a course code: {top or 'none'}")
     return 0 if all_stats else 1
+
+
+def _replay(paths: list[str], *, speed: float, max_gap_hours: float, day_first: bool | None) -> int:
+    from homing.agent.loop import run_replay
+
+    settings = load_settings()
+    try:
+        result = asyncio.run(
+            run_replay(settings, paths, speed=speed, max_gap_hours=max_gap_hours, day_first=day_first)
+        )
+    except (StopActive, ExportError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(f"Run {result.run_id}: {result.status} ({result.reason})")
+    print(f"  messages read: {result.messages_read:,}")
+    print(f"  stored now: {result.stored_new:,}; already stored: {result.already_stored:,}")
+    print(f"  took {result.seconds:.1f} s; trace: {result.trace_path}")
+    return 0 if result.status in ("finished", "stopped") else 1
+
+
+def _stop(*, clear: bool) -> int:
+    settings = load_settings()
+    if clear:
+        removed = clear_stop(settings.stop_file)
+        print("Kill switch cleared. Runs can start." if removed else "The kill switch wasn't on.")
+        return 0
+    request_stop(settings.stop_file)
+    print(f"Kill switch on. Any running agent stops within a second. ({settings.stop_file})")
+    return 0
