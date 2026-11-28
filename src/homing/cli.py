@@ -82,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
     deadlines_command.add_argument("--evidence", action="store_true", help="Show each claim behind each deadline")
     deadlines_command.add_argument("--mask", action="store_true", help="Mask names and numbers in the output")
 
+    commands.add_parser("run", help="Run live on Telegram until /stop or `homing stop`.")
+
     stop_command = commands.add_parser("stop", help="The kill switch: stop any running agent now.")
     stop_command.add_argument(
         "--clear", action="store_true", help="Turn the kill switch off so runs can start again."
@@ -105,9 +107,29 @@ def main(argv: list[str] | None = None) -> int:
         return _setup(args.timetable, days=args.days, sets=args.set, finish_now=args.finish, mask=args.mask)
     if args.command == "deadlines":
         return _deadlines(rebuild=args.rebuild, evidence=args.evidence, mask=args.mask)
+    if args.command == "run":
+        return _run()
     if args.command == "stop":
         return _stop(clear=args.clear)
     return 2
+
+
+def _run() -> int:
+    from homing.agent.live import SetupNeeded, run_live
+
+    settings = load_settings()
+    print("Homing is live on Telegram. Send /stop to the bot, or run `homing stop`, to stop it.")
+    try:
+        result = asyncio.run(run_live(settings))
+    except (StopActive, SetupNeeded) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("Interrupted.")
+        return 130
+    print(f"Run {result.run_id}: {result.status} ({result.reason})")
+    print(f"  new messages: {result.stored_new}; sorted: {sum(result.kinds.values())}; trace: {result.trace_path}")
+    return 0 if result.status in ("finished", "stopped") else 1
 
 
 def _setup(images: list[str], *, days: int, sets: list[str], finish_now: bool, mask: bool) -> int:

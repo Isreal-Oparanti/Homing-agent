@@ -8,13 +8,15 @@ and every label is checked by code before it's saved. See docs/03-agent-loop.md.
 from __future__ import annotations
 
 import asyncio
+import time
 from collections import Counter, defaultdict
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from homing.agent.deadlines import DeadlineBook
+from homing.agent.deadlines import Change, DeadlineBook
 from homing.agent.sort import BATCH_SIZE, sort_batch
 from homing.tools.calendar import Calendar
 from homing.audit.killswitch import ensure_not_stopped, wait_for_stop
@@ -60,6 +62,7 @@ class Pipeline:
         tz: ZoneInfo | None = None,
         known_courses: frozenset[str] = frozenset(),
         book: DeadlineBook | None = None,
+        on_change: Callable[[Change], Awaitable[None]] | None = None,
     ) -> None:
         self.store = store
         self.trace = trace
@@ -70,6 +73,8 @@ class Pipeline:
         self.tz = tz or ZoneInfo("UTC")
         self.known_courses = known_courses
         self.book = book
+        self.on_change = on_change
+        self._batch_since: dict[str, float] = {}
         self.decisions = 0
         self.masker = Masker()
         self.batches: dict[str, list[Message]] = defaultdict(list)
@@ -107,12 +112,24 @@ class Pipeline:
 
         if self.sorting_on and message.sent_at >= self.sort_since and not self.store.is_sorted(message.id):
             batch = self.batches[message.channel]
+            if not batch:
+                self._batch_since[message.channel] = time.monotonic()
             batch.append(message)
             if len(batch) >= BATCH_SIZE:
                 await self.flush(message.channel)
 
+    async def flush_idle(self, idle_s: float = 10.0, every_s: float = 1.0) -> None:
+        """Live runs: a group that goes quiet doesn't wait for 20 messages to be sorted."""
+        while True:
+            await asyncio.sleep(every_s)
+            now = time.monotonic()
+            for channel, since in list(self._batch_since.items()):
+                if self.batches.get(channel) and now - since >= idle_s:
+                    await self.flush(channel)
+
     async def flush(self, channel: str) -> None:
         batch, self.batches[channel] = self.batches[channel], []
+        self._batch_since.pop(channel, None)
         if not batch or self.gateway is None:
             return
         try:
@@ -166,8 +183,12 @@ class Pipeline:
                 due_at=fields["due_at"],
                 notes=checked.notes,
             )
-            if self.book is not None and self.book.consider(message, sorting, checked) is not None:
-                self.decisions += 1
+            if self.book is not None:
+                change = self.book.consider(message, sorting, checked)
+                if change is not None:
+                    self.decisions += 1
+                    if self.on_change is not None:
+                        await self.on_change(change)
 
     async def run(self, queue: asyncio.Queue[Message | None]) -> None:
         while (message := await queue.get()) is not None:

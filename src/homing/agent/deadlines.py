@@ -48,6 +48,7 @@ class Change:
     item: str
     before: str
     decision: Decision
+    before_planning: str | None = None
 
 
 class DeadlineBook:
@@ -184,7 +185,7 @@ class DeadlineBook:
         )
         if self.calendar is not None:
             self.calendar.write()
-        return Change(deadline_id, deadline["course"], deadline["item"], before, decision)
+        return Change(deadline_id, deadline["course"], deadline["item"], before, decision, before_planning)
 
     def rebuild(self) -> int:
         """Recompute every deadline from the checked sortings, in message time order."""

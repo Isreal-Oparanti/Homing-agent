@@ -1,0 +1,67 @@
+"""Messages to the student: the only outward action Homing takes. See docs/07-security-privacy.md.
+
+send() refuses any chat but the student's, and alerts stop at a daily cap.
+Everything sent is stored in `deliveries` and traced.
+"""
+
+from __future__ import annotations
+
+from datetime import tzinfo
+
+from homing.audit.trace import Trace
+from homing.clock import Clock
+from homing.sources.telegram import TelegramClient
+from homing.store.repo import Store
+from homing.verify.policy import GuardBlocked, require_recipient, require_under_cap
+
+ALERT_CAP = 5  # (confirm)
+
+
+class Notifier:
+    def __init__(
+        self,
+        client: TelegramClient,
+        student_id: str,
+        store: Store,
+        trace: Trace | None,
+        clock: Clock,
+        tz: tzinfo,
+        *,
+        run_id: str | None = None,
+        alert_cap: int = ALERT_CAP,
+    ) -> None:
+        self.client = client
+        self.student_id = student_id
+        self.store = store
+        self.trace = trace
+        self.clock = clock
+        self.tz = tz
+        self.run_id = run_id
+        self.alert_cap = alert_cap
+
+    def _emit(self, type_: str, summary: str, **detail: object) -> None:
+        if self.trace is not None:
+            self.trace.emit(type_, summary, tool="notify.send", **detail)
+
+    async def send(self, text: str, *, kind: str = "alert", chat_id: str | int | None = None) -> bool:
+        target = self.student_id if chat_id is None else chat_id
+        self._emit("tool_call", f"send a {kind}", kind=kind, length=len(text))
+        try:
+            require_recipient(target, self.student_id)
+            if kind == "alert":
+                local_now = self.clock.now().astimezone(self.tz)
+                midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+                require_under_cap(self.store.deliveries_since("alert", midnight), self.alert_cap)
+        except GuardBlocked as blocked:
+            self._emit("guard_blocked", blocked.reason, kind=kind)
+            return False
+        sent = await self.client.send_message(target, text)
+        self.store.add_delivery(
+            kind=kind,
+            sent_at=self.clock.now(),
+            text=text,
+            telegram_message_id=str(sent.get("message_id", "")),
+            run_id=self.run_id,
+        )
+        self._emit("delivery", f"{kind} sent to the student", kind=kind, telegram_message_id=sent.get("message_id"))
+        return True

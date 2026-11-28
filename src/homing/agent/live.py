@@ -1,0 +1,210 @@
+"""`homing run`: the live agent on Telegram. See docs/01-architecture.md.
+
+Tasks: poll Telegram, run the pipeline, flush quiet groups, watch the kill switch.
+`/stop` from the student, or `homing stop`, cancels every task mid-step.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import httpx
+
+from homing.agent.alerts import why_alert
+from homing.agent.deadlines import Change, DeadlineBook
+from homing.agent.judge import explain
+from homing.agent.loop import Pipeline, RunResult
+from homing.audit.killswitch import ensure_not_stopped, request_stop, wait_for_stop
+from homing.audit.trace import Trace, new_run_id
+from homing.clock import RealClock
+from homing.config import Settings
+from homing.llm.gateway import BudgetExceeded, Gateway
+from homing.records import Message
+from homing.sources.telegram import TelegramClient, TelegramError, student_command, to_message
+from homing.store.repo import Store
+from homing.tools.calendar import Calendar
+from homing.tools.library import Library, course_from_name
+from homing.tools.notify import Notifier
+from homing.verify.policy import GuardBlocked
+
+GREETING = (
+    "Hi, I'm Homing. I read your class groups and keep each course in order: notes, deadlines "
+    "and what matters. I'll only message you when something needs you, and in your briefs. "
+    "Send /status any time, or /stop to stop me at once."
+)
+
+
+class SetupNeeded(Exception):
+    pass
+
+
+async def run_live(
+    settings: Settings,
+    *,
+    telegram_transport: httpx.AsyncBaseTransport | None = None,
+    model_transport: httpx.AsyncBaseTransport | None = None,
+    poll_timeout: int = 50,
+    idle_flush_s: float = 10.0,
+) -> RunResult:
+    ensure_not_stopped(settings.stop_file)
+    if not settings.telegram_bot_token or not settings.student_telegram_id:
+        raise SetupNeeded("Set TELEGRAM_BOT_TOKEN and HOMING_STUDENT_TELEGRAM_ID in .env first.")
+    if not settings.model_api_key and model_transport is None:
+        raise SetupNeeded("Set MODEL_API_KEY in .env first.")
+
+    tz = ZoneInfo(settings.timezone)
+    clock = RealClock()
+    started = clock.now()
+    run_id = new_run_id()
+    trace_path = settings.traces_dir / f"{run_id}.jsonl"
+    store = Store.open(settings.db_path)
+    trace = Trace(trace_path, run_id, clock)
+    store.start_run(run_id, started, trace_path)
+    gateway = Gateway(
+        base_url=settings.model_base_url,
+        api_key=settings.model_api_key,
+        store=store,
+        trace=trace,
+        run_id=run_id,
+        token_budget=settings.token_budget,
+        transport=model_transport,
+    )
+    client = TelegramClient(settings.telegram_bot_token, transport=telegram_transport)
+    notifier = Notifier(client, settings.student_telegram_id, store, trace, clock, tz, run_id=run_id)
+    calendar = Calendar(settings.calendar_path, settings.home, store)
+    book = DeadlineBook(store, trace, clock, calendar, tz)
+    library = Library(settings.library_dir, store, trace)
+
+    async def on_change(change: Change) -> None:
+        reason = why_alert(change, clock.now())
+        if reason is None:
+            return
+        deadline = store.deadline(change.deadline_id)
+        text = explain(deadline, store.claims_for(change.deadline_id), tz)
+        await notifier.send(f"{text}\n\n(Why now: {reason}.)", kind="alert")
+
+    pipeline = Pipeline(
+        store,
+        trace,
+        clock,
+        gateway=gateway,
+        sort_model=settings.model_sort,
+        sort_since=datetime(2000, 1, 1, tzinfo=UTC),
+        tz=tz,
+        known_courses=frozenset(store.get_profile("courses", [])),
+        book=book,
+        on_change=on_change,
+    )
+    queue: asyncio.Queue[Message | None] = asyncio.Queue(maxsize=500)
+    trace.emit("run_started", "Live on Telegram", mode="live", sort_model=settings.model_sort)
+
+    async def handle_command(command: str) -> None:
+        trace.emit("student_command", command)
+        if command == "/stop":
+            request_stop(settings.stop_file, "/stop from the student on Telegram")
+        elif command == "/start":
+            await notifier.send(GREETING, kind="reply")
+        elif command == "/status":
+            await notifier.send(
+                f"Running since {started.astimezone(tz):%a %H:%M}. This run: {pipeline.stored_new} new "
+                f"messages, {sum(pipeline.kinds.values())} sorted, {pipeline.decisions} deadline changes. "
+                f"Keeping {store.count('deadlines')} deadlines and {store.count('materials')} files.",
+                kind="reply",
+            )
+        elif command == "/brief":
+            await notifier.send("Briefs on demand come with the next update.", kind="reply")
+
+    async def file_attachments(message: Message) -> None:
+        for attachment in message.attachments:
+            if not (attachment.location or "").startswith("telegram:") or attachment.kind not in ("document", "image"):
+                continue
+            name = attachment.display_name or attachment.filename or "file"
+            target = settings.home / "incoming" / message.id.replace(":", "_") / Path(name).name
+            try:
+                path = await client.download(attachment.location.split(":", 1)[1], target)
+                course = course_from_name(f"{name} {message.text}")
+                library.file(path, display_name=name, course=course, message_id=message.id)
+            except (TelegramError, httpx.HTTPError, GuardBlocked) as error:
+                trace.emit("file_failed", str(error), message_id=message.id, name=name)
+
+    async def poll() -> None:
+        offset = store.get_profile("telegram_offset")
+        while True:
+            try:
+                updates = await client.get_updates(offset, timeout=poll_timeout)
+            except (httpx.HTTPError, TelegramError) as error:
+                trace.emit("source_error", f"Telegram: {error}")
+                await asyncio.sleep(5)
+                continue
+            for update in updates:
+                offset = update["update_id"] + 1
+                command = student_command(update, settings.student_telegram_id)
+                if command:
+                    await handle_command(command)
+                    continue
+                message = to_message(update)
+                if message is None:
+                    continue
+                await queue.put(message)
+                await file_attachments(message)
+            if updates:
+                store.set_profile("telegram_offset", offset, sure=True)
+
+    tasks = {
+        asyncio.create_task(poll(), name="telegram"),
+        asyncio.create_task(pipeline.run(queue), name="pipeline"),
+        asyncio.create_task(pipeline.flush_idle(idle_flush_s), name="flush-idle"),
+    }
+    stopper = asyncio.create_task(wait_for_stop(settings.stop_file), name="kill-switch")
+    status, reason = "finished", ""
+    try:
+        done, _ = await asyncio.wait(tasks | {stopper}, return_when=asyncio.FIRST_COMPLETED)
+        if stopper in done:
+            status, reason = "stopped", stopper.result()
+        else:
+            failed = next(t for t in done)
+            error = failed.exception()
+            if isinstance(error, BudgetExceeded):
+                status, reason = "stopped", f"token budget: {error}"
+            else:
+                status, reason = "failed", repr(error)
+    finally:
+        # Cancel, don't finish: a pending model call or poll is dropped.
+        for task in tasks | {stopper}:
+            task.cancel()
+        await asyncio.gather(*tasks, stopper, return_exceptions=True)
+        trace.emit(
+            "run_stopped" if status == "stopped" else f"run_{status}",
+            reason,
+            stored_new=pipeline.stored_new,
+            kinds=dict(pipeline.kinds),
+            decisions=pipeline.decisions,
+        )
+        if status == "stopped":
+            try:
+                await notifier.send("Stopped. Nothing else will run until `homing stop --clear`.", kind="reply")
+            except (httpx.HTTPError, TelegramError):
+                pass
+        await gateway.aclose()
+        await client.aclose()
+        ended = datetime.now(UTC)
+        store.end_run(run_id, ended, status, reason)
+        trace.close()
+        store.close()
+
+    return RunResult(
+        run_id=run_id,
+        status=status,
+        reason=reason,
+        messages_read=pipeline.stored_new + pipeline.already_stored,
+        stored_new=pipeline.stored_new,
+        already_stored=pipeline.already_stored,
+        trace_path=trace_path,
+        seconds=(ended - started).total_seconds(),
+        kinds=dict(pipeline.kinds),
+        dropped=dict(pipeline.dropped),
+        flagged=pipeline.flagged,
+    )

@@ -273,6 +273,26 @@ class Store:
         self._conn.execute("DELETE FROM claims")
         self._conn.execute("DELETE FROM deadlines")
 
+    # Deliveries (everything sent to the student)
+
+    def add_delivery(
+        self, *, kind: str, sent_at: datetime, text: str, telegram_message_id: str, run_id: str | None
+    ) -> None:
+        self._conn.execute(
+            "INSERT INTO deliveries (kind, sent_at, text, telegram_message_id, run_id) VALUES (?, ?, ?, ?, ?)",
+            (kind, iso(sent_at), text, telegram_message_id, run_id),
+        )
+
+    def deliveries_since(self, kind: str, since: datetime) -> int:
+        return self._conn.execute(
+            "SELECT COUNT(*) FROM deliveries WHERE kind = ? AND sent_at >= ?", (kind, iso(since))
+        ).fetchone()[0]
+
+    def count(self, table: str) -> int:
+        if table not in ("messages", "sortings", "deadlines", "claims", "materials", "deliveries"):
+            raise ValueError(table)
+        return self._conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
     # Materials (the library)
 
     def material_by_sha(self, sha256: str) -> sqlite3.Row | None:
