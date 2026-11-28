@@ -1,0 +1,64 @@
+# 03 · The agent loop
+
+The loop is ordinary code. The model is called at four points, each with one job, and code checks every answer before anything acts on it.
+
+| Step | Who | Module |
+|---|---|---|
+| Store and dedupe | code | `store/` |
+| Screen | code | `verify/injection.py` |
+| Sort | model (`MODEL_SORT`) | `agent/sort.py` |
+| Check the sorting | code | `verify/quotes.py`, `verify/dates.py` |
+| Act | tools | `tools/library.py`, `tools/calendar.py`, `tools/notify.py` |
+| Weigh claims | code, with the model wording the reason | `verify/evidence.py`, `agent/judge.py` |
+| Decide whether to alert | code | `agent/alerts.py` |
+| Brief | code builds, model words, code checks | `agent/briefs.py` |
+| Setup | code counts, model proposes, code checks | `agent/setup.py` |
+
+## Sorting
+
+- Messages are sorted in **batches** of up to 20, or whatever arrived in the last 10 seconds, so thousands of messages don't mean thousands of calls. **(confirm the batch size in S2)**
+- Each message goes in as a numbered block, with masked senders (`Person 07`, and `(rep)` when the profile says so) and its time.
+- The answer is JSON, validated against a schema. For each message: `kind`, `course`, `quote` (exact words), and for deadlines and changes `item`, `due_text`, `basis` and `direction`.
+- **Code then checks:**
+  - the quote appears in that message;
+  - `due_text` appears in the quote and parses to a date;
+  - the course is known, or is a course code that appears in the text.
+
+  A sorting that fails a check is **dropped and logged**, never guessed.
+
+## Deadlines
+
+1. Each checked deadline or change message becomes a **claim**.
+2. Code matches it to an open deadline for the same course and item. The model proposes the match, and code accepts it only for the same course.
+3. `verify/evidence.py` recomputes the deadline's status from all its claims, using the [evidence rules](05-verification.md#evidence-rules).
+4. If the status or the planning date changed, `tools/calendar.py` rewrites `calendar.ics`, and `agent/alerts.py` decides whether to alert.
+5. When a deadline becomes disputed, the judge model (`MODEL_JUDGE`) writes the explanation, quoting the claims. Code checks every quote and date in that text before it's sent.
+
+## Alerts
+
+An alert goes out at once only when:
+- a new deadline is due within 7 days;
+- a settled deadline's date changed;
+- a deadline due within 7 days became disputed.
+
+Everything else waits for the next brief. Code caps alerts at 5 a day. **(confirm)**
+
+## Tools and their limits
+
+| Tool | Can | Refuses (in code) |
+|---|---|---|
+| `library.file(material)` | Copy a file into `library/<COURSE>/`, record it, and replace an older version | Paths outside `library/`; files over 50 MB; executables |
+| `calendar.write()` | Rewrite `calendar.ics` from the `deadlines` table | — (it only reads the table) |
+| `deadlines.add_claim(claim)` | Add a claim and recompute the status | Deleting a deadline; changing a status without the evidence rules |
+| `notify.send(text)` | Send to `HOMING_STUDENT_TELEGRAM_ID` | Any other chat id, including groups |
+| `notify.ask(questions)` | Ask during setup | Any call after setup has finished |
+
+Every tool call writes `tool_call` and `tool_result` trace events. Every refusal writes `guard_blocked`.
+
+## Setup
+
+1. Course codes counted by code across all channels. A course needs at least 5 messages. **(confirm)**
+2. Candidates for the official channel: a channel name containing "official" or "announcement", or one where three or fewer people write most of the posts.
+3. Candidates for the rep: the person posting the most deadline and material messages in the official channel.
+4. The timetable comes from a Classboard screenshot (the model reads the image) or from messages about class times. It's always shown to the student to confirm.
+5. One Telegram message: "Here's what I worked out… I need you to answer 2 things." Answers are stored in `profile`. Then the ask tool is switched off.

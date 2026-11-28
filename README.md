@@ -4,7 +4,7 @@
 
 Homing is an agent that reads your university class chats and keeps every course in order for you, without being told what to do. It files the notes people share, keeps every deadline on your calendar, keeps track of anything said that matters, and before each class tells you exactly what you need for it.
 
-> **Status:** being built during AgentWare 2026 (27 to 30 November). This README describes the goal. The [build plan](docs/BUILD_PLAN.md) and the run logs in `traces/` show what actually works today. Where they disagree, trust the traces.
+> **Status:** being built during AgentWare 2026 (27 to 30 November). This README describes the goal. The [build slices](docs/10-build-slices.md) and the run logs in `traces/` show what actually works today. Where they disagree, trust the traces. How it's built is in the [developer docs](docs/README.md).
 
 ## The problem
 

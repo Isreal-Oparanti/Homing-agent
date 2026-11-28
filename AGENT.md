@@ -27,23 +27,22 @@ drop folder      ──┘    time, text, attachments          └─ weigh clai
 
 The loop is ordinary Python. A model is called for the parts that need judgment: what a message is, how two claims compare, and how to word a brief. It's called through any OpenAI-style chat completions endpoint, with JSON-schema output. Code owns the loop for two reasons. The limits in [SAFETY.md](SAFETY.md) are enforced outside the model, and a judge can run the whole thing locally with one key of their own, or with a free local model.
 
+The full design is in [docs/01-architecture.md](docs/01-architecture.md).
+
 ### Modules (`src/homing`)
 
 | Module | What it does | Status |
 |---|---|---|
 | `records.py` | The one record shape every input becomes | built |
 | `sources/whatsapp.py` | Reads WhatsApp exports: Android and iPhone, `.txt`, `.zip` or a folder | built |
-| `stats.py` | Counts messages, documents and course codes in exports | built |
-| `privacy.py` | Masks names and phone numbers for traces and samples | built |
-| `sources/telegram.py` | Live group messages, and messages to and from the student | planned |
-| `sources/drop_folder.py` | Emails, web pages, PDFs and transcripts | planned |
-| `classify.py` | Decides what each message is | planned |
-| `library.py` | Per-course notes, de-duplicated and versioned | planned |
-| `deadlines.py` | Claims, evidence and the calendar | planned |
-| `briefs.py` | Morning, before-class and Friday briefs | planned |
-| `setup.py` | Works out the courses, official group, rep and timetable | planned |
-| `guards.py` | Quote check, date parsing, recipient allowlist | planned |
-| `audit.py`, `monitor.py`, `killswitch.py` | Audit trail, live view, stop | planned |
+| `stats.py` · `privacy.py` | Counts what's in exports; masks names and numbers | built |
+| `store/` · `config.py` · `clock.py` | SQLite state, settings, the real and fast clocks | planned |
+| `sources/telegram.py` · `drop_folder.py` · `replay.py` | Live groups; emails, web pages, PDFs and transcripts; replays | planned |
+| `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | planned |
+| `tools/` | The only code that acts: library, calendar, messages to the student | planned |
+| `verify/` | Quote checks, date parsing, evidence rules, injection screen, policy | planned |
+| `llm/gateway.py` | One model gateway: masking, cache, budget, retries, accounting | planned |
+| `audit/` | Trace, live view, kill switch | planned |
 
 ## Tools and permissions
 

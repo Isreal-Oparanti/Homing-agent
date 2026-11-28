@@ -10,6 +10,7 @@ dist/
 build/
 
 # Real chat exports and anything made from them never go in the repo
+/.homing/
 /data/
 /private/
 /out/
