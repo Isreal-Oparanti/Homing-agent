@@ -66,6 +66,11 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--course", default="", help="The course code, if the file name doesn't say")
     actions.add_parser("list", help="Show what's in the library, by course.")
 
+    watch = commands.add_parser("watch", help="The live view: follow a run's trace as it happens.")
+    watch.add_argument("trace", nargs="?", default=None, help="A trace file; the newest run by default")
+    watch.add_argument("--all", action="store_true", help="Also show every message as it arrives")
+    watch.add_argument("--once", action="store_true", help="Print what's there and stop, without following")
+
     stop = commands.add_parser("stop", help="The kill switch: stop any running agent now.")
     stop.add_argument("--clear", action="store_true", help="Turn the kill switch off so runs can start again.")
     return parser
@@ -102,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         return agent.deadlines(rebuild=args.rebuild, evidence=args.evidence, mask=args.mask)
     if args.command == "library":
         return agent.library(args.action, getattr(args, "files", []), course=getattr(args, "course", ""))
+    if args.command == "watch":
+        return agent.watch(args.trace, show_all=args.all, once=args.once)
     if args.command == "stop":
         return agent.stop(clear=args.clear)
     return 2

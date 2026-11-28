@@ -50,7 +50,7 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `agent/setup.py` | Works out the courses, official group, rep and timetable; asks once | built |
 | `verify/` | Quote checks, date parsing, evidence rules, injection screen, policy guards | built |
 | `llm/gateway.py` | One model gateway: masking, cache, budget, retries, accounting | built |
-| `audit/` | Trace and kill switch (built); live view (planned) | partly built |
+| `audit/` | Trace, kill switch and live view (`homing watch`) | built |
 
 ## Tools and permissions
 

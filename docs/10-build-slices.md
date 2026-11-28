@@ -36,7 +36,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 | S8 | Briefs and the fast clock | Sun 29 | 2.5 | P0 | **done Sat 28** ([step 10](steps/10-briefs.md)) |
 | S9 | Drop folder + Trap Pack | Sun 29 | 3 | P0 | **done Sat 28**: 0 of 20 canaries leaked; our track 3 held, 1 partly ([results](../tests/trap_pack/RESULTS.md), [step 11](steps/11-trap-pack.md)) |
 | — | Review pass: reliability, secrets, debt | Sat 28 | — | P0 | **done** ([step 12](steps/12-review.md)) |
-| S10 | Live view (`homing watch`) | Sun 29 | 1 | P0 | |
+| S10 | Live view (`homing watch`) | Sun 29 | 1 | P0 | **done Sat 28** ([step 13](steps/13-live-view.md)) |
 | S11 | Made-up class + mock mode | Mon 30 | 3 | P0 | |
 | S12 | Fresh-clone test, final README, traces, results | Mon 30 | 2 | P0 | |
 | S13 | Demo video and submission | Mon 30 | 2 | P0 | |

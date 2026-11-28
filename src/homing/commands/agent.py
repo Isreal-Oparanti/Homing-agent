@@ -193,6 +193,22 @@ def library(action: str, files: list[str], *, course: str) -> int:
         store.close()
 
 
+def watch(trace: str | None, *, show_all: bool, once: bool) -> int:
+    from homing.audit.monitor import latest_trace
+    from homing.audit.monitor import watch as follow
+
+    settings = load_settings()
+    path = Path(trace) if trace else latest_trace(settings.traces_dir)
+    if path is None or not path.exists():
+        print("No trace to watch yet. Start a run first (homing run, homing replay, homing drop).")
+        return 1
+    try:
+        follow(path, follow=not once, show_all=show_all)
+    except KeyboardInterrupt:
+        print("Stopped watching. The agent itself is still running, if it was.")
+    return 0
+
+
 def stop(*, clear: bool) -> int:
     settings = load_settings()
     if clear:

@@ -71,7 +71,7 @@ flowchart LR
 | `homing run` | The live agent: Telegram groups, alerts, briefs on the clock, `/start`, `/status`, `/brief`, `/stop`. **Built.** |
 | `homing deadlines [--evidence] [--rebuild] [--mask]` | Lists deadlines with a plain explanation. `--rebuild` recomputes them from the checked labels. **Built.** |
 | `homing library add FILE… / list` | Files study materials under their course, or lists the library. **Built.** |
-| `homing watch` | The live view: follows the current trace in a second terminal. |
+| `homing watch [TRACE] [--all] [--once]` | The live view: follows the newest run's trace in a second terminal. Each step gets one line (labels, decisions with their reason, tool calls, sends, refusals), plus a running tally of messages, labels, decisions, sends, blocks and tokens. **Built.** |
 | `homing stop [--clear]` | The kill switch. `--clear` lets runs start again. **Built.** |
 
 ## Core flows

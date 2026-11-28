@@ -22,7 +22,7 @@ _Both are built. `homing stop` cancels a running replay mid-way (tested). `/stop
 
 ## Live monitoring
 
-A terminal view of the current step, each tool call, each decision with its reason, and the cost so far. _Planned._
+`homing watch`, in a second terminal, follows the run's trace as it's written. Each step gets one line: labels, decisions with their reason, tool calls, deliveries, refusals. A running tally shows messages, labels, decisions, sends, blocks, model calls and tokens used so far. Meta publishes no prices, so cost is shown in tokens. It reads the same file the judges read, so it can't show anything the trace doesn't record. _Built (`audit/monitor.py`), tested on the live Telegram run of 28 Nov._
 
 ## Audit trail
 
