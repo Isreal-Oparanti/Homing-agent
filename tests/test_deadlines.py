@@ -92,6 +92,20 @@ def test_the_csc505_story_end_to_end(tmp_path):
     assert store.find_deadline("General", "assignment 2") is None
 
 
+def test_the_same_work_weeks_later_is_a_new_deadline(tmp_path):
+    store, book, _, _ = setup(tmp_path)
+    oct_mon = datetime(2026, 10, 26, 9, 0, tzinfo=LAGOS)
+    post(store, book, "a1", "Ada Rep", oct_mon, "Submit your CSC 505 logbook tomorrow by 9:30am",
+         "Submit your CSC 505 logbook tomorrow by 9:30am", "tomorrow by 9:30am", "passed_on")
+    post(store, book, "a2", "Ada Rep", oct_mon.replace(day=27, hour=7), "CSC 505 logbook: before 9:30am today",
+         "CSC 505 logbook: before 9:30am today", "today", "passed_on")
+    post(store, book, "a3", "Ada Rep", datetime(2026, 11, 10, 9, 0, tzinfo=LAGOS),
+         "Come and collect your CSC 505 logbook Friday", "collect your CSC 505 logbook Friday", "Friday", "passed_on")
+    logbooks = store.deadlines_for("CSC 505", "logbook")
+    assert len(logbooks) == 2  # October's submission and November's collection
+    assert sorted(len(store.claims_for(d["id"])) for d in logbooks) == [1, 2]
+
+
 def test_the_same_message_is_one_claim(tmp_path):
     store, book, _, _ = setup(tmp_path)
     post(store, book, "m1", "Ada Rep", MON, "CSC 505 test holds Thursday", "CSC 505 test holds Thursday", "Thursday", "passed_on")

@@ -26,7 +26,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 | S2 | Sorter + eval E1 | Sat 28 | 3 | P0 | **done**: Spark sorts ([E1](08-testing-evals.md#e1--the-sorter-slice-s2), [step 4](steps/04-sorter.md)) |
 | S3 | Verify: quotes, dates, injection, policy | Sat 28 | 3 | P0 | **done** ([step 5](steps/05-checks.md)) |
 | S4 | Library | Sat 28 | 1.5 | P0 | **done** ([step 6](steps/06-library.md)) |
-| S5 | Deadlines, evidence rules, calendar | Sat 28 | 3 | P0 | |
+| S5 | Deadlines, evidence rules, calendar | Sat 28 | 3 | P0 | **done** ([step 7](steps/07-deadlines.md)) · **CP1 met Sat 10:00** |
 | S6 | Setup (plug and play) | Sun 29 | 3 | P0 | |
 | S7 | Telegram live, alerts, kill switch | Sun 29 | 4 | P0 | |
 | S8 | Briefs and the fast clock | Sun 29 | 2.5 | P0 | |

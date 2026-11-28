@@ -200,6 +200,20 @@ class Store:
             ),
         )
 
+    def deadlines_for(self, course: str, item: str, channel: str | None = None) -> list[sqlite3.Row]:
+        """Deadlines for this course and kind of work, newest discussion first, with when that was.
+
+        With a channel, only deadlines discussed in that group count (for replies with no course).
+        """
+        where = "d.item = ?" + (" AND m.channel = ?" if channel else " AND d.course = ?")
+        params = (item, channel) if channel else (item, course)
+        return self._conn.execute(
+            "SELECT d.*, MAX(m.sent_at) AS last_claim_at FROM deadlines d "
+            "JOIN claims c ON c.deadline_id = d.id JOIN messages m ON m.id = c.message_id "
+            f"WHERE {where} GROUP BY d.id ORDER BY last_claim_at DESC",
+            params,
+        ).fetchall()
+
     def recent_deadline_in_channel(self, item: str, channel: str, since: datetime) -> sqlite3.Row | None:
         """The deadline for this kind of work most recently discussed in this group since a time."""
         return self._conn.execute(

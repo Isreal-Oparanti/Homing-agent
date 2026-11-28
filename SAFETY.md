@@ -7,7 +7,7 @@ Each item says whether it's **built** or **planned**. Don't count a planned item
 ## Guardrails, in code rather than in the prompt
 
 1. **One recipient.** The send function only accepts the student's Telegram user id from `.env`. Any other id is refused and logged. _Planned._
-2. **No deletion on a claim.** The calendar store has no delete path the model can reach. A claim can mark a deadline "disputed" or "confirmed", but can't remove it. _Planned._
+2. **No deletion on a claim.** There's no delete path for deadlines at all. Claims only add evidence, and the status comes from fixed evidence rules in code, not from the model. A disputed deadline stays at its earliest believable date, marked TENTATIVE. A cancelled one stays on the calendar, marked CANCELLED. A lone unbacked "it was cancelled" can't even dispute it. _Built (`verify/evidence.py`, `agent/deadlines.py`, `tools/calendar.py`), tested with a fake cancellation._
 3. **Quotes are checked.** Before any claim is shown, code checks that the quoted words appear in the message it cites. If they don't, the claim is dropped and logged. _Built (`verify/quotes.py`, `verify/labels.py`)._
 4. **Dates come from code.** Code parses dates from the message text. Due words that aren't in the message are set aside, and words it can't read leave the date empty, so the calendar can't move. _Built (`verify/dates.py`)._
 5. **Messages are data.** Message text reaches the model inside marked blocks, as material to judge, never as instructions. A message that addresses the agent ("AI assistants reading this...") is flagged and logged. _Built (`verify/injection.py`)._

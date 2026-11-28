@@ -21,6 +21,7 @@ from homing.verify.evidence import CANCELS, LECTURER_SAID, OFFICIAL_RELAY, Decis
 from homing.verify.labels import CheckedSorting
 
 GENERAL = "General"
+JOIN_WINDOW = timedelta(days=10)  # (confirm on more real data)
 _WORK = [
     "lab report", "practical report", "siwes report", "term paper", "past question",
     "assignment", "test", "exam", "quiz", "project", "presentation", "practical", "report",
@@ -81,11 +82,11 @@ class DeadlineBook:
         row = None
         if course == GENERAL:
             # A reply rarely repeats the course: "he said Friday for assignment 2".
-            # Attach it to the same work discussed in this group in the last 14 days.
-            row = self.store.recent_deadline_in_channel(item, message.channel, message.sent_at - timedelta(days=14))
+            # Attach it to the same work discussed in this group recently.
+            row = self._open(self.store.deadlines_for(GENERAL, item, channel=message.channel), message)
             if row is not None:
                 course = row["course"]
-        row = row or self.store.find_deadline(course, item)
+        row = row or self._open(self.store.deadlines_for(course, item), message)
         deadline_id = row["id"] if row else self.store.create_deadline(course, item, self.clock.now())
         claim_id = self.store.add_claim(
             deadline_id=deadline_id,
@@ -107,6 +108,25 @@ class DeadlineBook:
             due_at=checked.due_at.isoformat() if checked.due_at else None,
         )
         return self.recompute(deadline_id)
+
+    @staticmethod
+    def _open(candidates: list, message: Message):
+        """The deadline this message continues, if any.
+
+        Same kind of work isn't enough: "submit your logbook" in October and "collect your
+        logbook" in November are different tasks. A message joins a deadline only if that
+        deadline was discussed in the last JOIN_WINDOW and its date hadn't passed yet.
+        """
+        for row in candidates:
+            last = datetime.fromisoformat(row["last_claim_at"].replace("Z", "+00:00"))
+            if message.sent_at - last > JOIN_WINDOW:
+                continue
+            if row["planning_due_at"]:
+                due = datetime.fromisoformat(row["planning_due_at"].replace("Z", "+00:00"))
+                if message.sent_at > due + timedelta(hours=12):
+                    continue
+            return row
+        return None
 
     def recompute(self, deadline_id: int) -> Change | None:
         deadline = self.store.deadline(deadline_id)
