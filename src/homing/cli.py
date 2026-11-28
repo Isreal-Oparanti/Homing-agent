@@ -60,6 +60,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     _add_date_order(replay_command)
 
+    library_command = commands.add_parser("library", help="File study materials, or list the library.")
+    library_actions = library_command.add_subparsers(dest="action", required=True)
+    add_command = library_actions.add_parser("add", help="File documents under their course.")
+    add_command.add_argument("files", nargs="+")
+    add_command.add_argument("--course", default="", help="The course code, if the file name doesn't say")
+    library_actions.add_parser("list", help="Show what's in the library, by course.")
+
     stop_command = commands.add_parser("stop", help="The kill switch: stop any running agent now.")
     stop_command.add_argument(
         "--clear", action="store_true", help="Turn the kill switch off so runs can start again."
@@ -77,9 +84,70 @@ def main(argv: list[str] | None = None) -> int:
             day_first=day_first,
             sort_days=args.sort_days,
         )
+    if args.command == "library":
+        return _library(args.action, getattr(args, "files", []), course=getattr(args, "course", ""))
     if args.command == "stop":
         return _stop(clear=args.clear)
     return 2
+
+
+def _library(action: str, files: list[str], *, course: str) -> int:
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    from homing.agent.sort import normalize_course
+    from homing.audit.trace import Trace, new_run_id
+    from homing.clock import RealClock
+    from homing.store.repo import Store
+    from homing.tools.library import Library
+    from homing.verify.policy import GuardBlocked
+
+    settings = load_settings()
+    store = Store.open(settings.db_path)
+    try:
+        if action == "list":
+            rows = store.all_materials()
+            if not rows:
+                print("The library is empty.")
+            current = None
+            for row in rows:
+                if row["course"] != current:
+                    current = row["course"]
+                    print(current)
+                note = " (replaced by a newer version)" if row["replaced_by"] else ""
+                posted = f", posted {row['times_posted']} times" if row["times_posted"] > 1 else ""
+                print(f"  {row['display_name']}{posted}{note}")
+            return 0
+
+        run_id = new_run_id()
+        trace = Trace(settings.traces_dir / f"{run_id}.jsonl", run_id, RealClock())
+        store.start_run(run_id, datetime.now(UTC), trace.path)
+        library = Library(settings.library_dir, store, trace)
+        code = normalize_course(course) if course else ""
+        failures = 0
+        for name in files:
+            path = Path(name)
+            if not path.is_file():
+                print(f"  not a file: {name}", file=sys.stderr)
+                failures += 1
+                continue
+            try:
+                filed = library.file(path, course=code)
+            except GuardBlocked as blocked:
+                print(f"  refused: {blocked.reason}")
+                failures += 1
+                continue
+            what = {
+                "new": f"filed under {filed.course}",
+                "new_version": f"filed under {filed.course}, replacing {filed.replaces}",
+                "repeat": f"already in the library, posted {filed.times_posted} times now",
+            }[filed.status]
+            print(f"  {path.name}: {what}")
+        store.end_run(run_id, datetime.now(UTC), "finished", f"{len(files)} file(s)")
+        trace.close()
+        return 1 if failures else 0
+    finally:
+        store.close()
 
 
 def _add_date_order(command: argparse.ArgumentParser) -> None:

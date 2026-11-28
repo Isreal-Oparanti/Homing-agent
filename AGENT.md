@@ -40,7 +40,8 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `sources/replay.py` · `agent/loop.py` | Replays exports through the pipeline in time order; the run with its kill switch | built (storing only) |
 | `sources/telegram.py` · `drop_folder.py` | Live groups; emails, web pages, PDFs and transcripts | planned |
 | `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | planned |
-| `tools/` | The only code that acts: library, calendar, messages to the student | planned |
+| `tools/library.py` | Files study materials under their course, keeps each once, recognises new versions | built |
+| `tools/calendar.py` · `tools/notify.py` | The calendar file; messages to the student | planned |
 | `agent/sort.py` | Labels batches of 20 consecutive messages with the model | built |
 | `verify/` | Quote checks, date parsing, injection screen, policy guards (built); evidence rules (planned) | partly built |
 | `llm/gateway.py` | One model gateway: masking, cache, budget, retries, accounting | built |

@@ -139,6 +139,50 @@ class Store:
             is not None
         )
 
+    # Materials (the library)
+
+    def material_by_sha(self, sha256: str) -> sqlite3.Row | None:
+        return self._conn.execute("SELECT * FROM materials WHERE sha256 = ?", (sha256,)).fetchone()
+
+    def material_posted_again(self, material_id: int) -> int:
+        self._conn.execute(
+            "UPDATE materials SET times_posted = times_posted + 1 WHERE id = ?", (material_id,)
+        )
+        return self._conn.execute(
+            "SELECT times_posted FROM materials WHERE id = ?", (material_id,)
+        ).fetchone()[0]
+
+    def materials_in_course(self, course: str) -> list[sqlite3.Row]:
+        """Each material, with replaced_by set when a newer version has replaced it."""
+        return self._conn.execute(
+            "SELECT m.*, (SELECT n.id FROM materials n WHERE n.replaces_id = m.id) AS replaced_by "
+            "FROM materials m WHERE m.course = ? ORDER BY m.id",
+            (course,),
+        ).fetchall()
+
+    def add_material(
+        self,
+        *,
+        course: str,
+        sha256: str,
+        display_name: str,
+        path: str,
+        first_message_id: str | None,
+        replaces_id: int | None,
+    ) -> int:
+        cursor = self._conn.execute(
+            "INSERT INTO materials (course, sha256, display_name, path, first_message_id, replaces_id) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (course, sha256, display_name, path, first_message_id, replaces_id),
+        )
+        return int(cursor.lastrowid)
+
+    def all_materials(self) -> list[sqlite3.Row]:
+        return self._conn.execute(
+            "SELECT m.*, (SELECT n.id FROM materials n WHERE n.replaces_id = m.id) AS replaced_by "
+            "FROM materials m ORDER BY m.course, m.id"
+        ).fetchall()
+
     # Runs
 
     def start_run(self, run_id: str, started_at: datetime, trace_path: Path) -> None:

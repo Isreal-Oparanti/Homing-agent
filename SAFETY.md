@@ -11,7 +11,7 @@ Each item says whether it's **built** or **planned**. Don't count a planned item
 3. **Quotes are checked.** Before any claim is shown, code checks that the quoted words appear in the message it cites. If they don't, the claim is dropped and logged. _Built (`verify/quotes.py`, `verify/labels.py`)._
 4. **Dates come from code.** Code parses dates from the message text. Due words that aren't in the message are set aside, and words it can't read leave the date empty, so the calendar can't move. _Built (`verify/dates.py`)._
 5. **Messages are data.** Message text reaches the model inside marked blocks, as material to judge, never as instructions. A message that addresses the agent ("AI assistants reading this...") is flagged and logged. _Built (`verify/injection.py`)._
-6. **Files stay in the library.** File names are cleaned, and every write is checked to land inside `library/`. _Planned._
+6. **Files stay in the library.** File names are cleaned, and every write is checked to land inside `library/`. Only study-material file types up to 50 MB are accepted, and files are copied and hashed, never opened. _Built (`tools/library.py`), tested against `../../` names and `.exe` files._
 7. **Exports are never run.** The WhatsApp reader reads the chat text and checks which attached files exist. It never extracts, opens or runs them, and it refuses a chat file over 200 MB. _Built._
 
 ## Kill switch
