@@ -76,6 +76,7 @@ class CaseTools:
         self.book = book
         self.now = now
         self.searched = False
+        self.searched_where: set[str] = set()  # 'messages' and 'library': the kit says both were searched
         self.people = People.of(store.get_profile("reps", []), store.get_profile("trusted", []))
         # Everything found this run, so the planner never loses a result to a later search
         # (the first real case re-ran a search because only the last two results were shown).
@@ -112,6 +113,7 @@ class CaseTools:
         query = str(action.get("query", "")).strip()
         rows = self.store.search_messages(query, limit=RESULTS * 3) if query else []
         self.searched = True
+        self.searched_where.add('messages')
         # New results first: the same few messages shouldn't crowd out everything else.
         fresh = [row for row in rows if row["message_id"] not in self.seen]
         again = [row["message_id"] for row in rows if row["message_id"] in self.seen]
@@ -135,6 +137,7 @@ class CaseTools:
         query = str(action.get("query", "")).strip()
         rows = self.store.search_pages(query, limit=RESULTS) if query else []
         self.searched = True
+        self.searched_where.add('library')
         lines = []
         for row in rows:
             older = " (an older version)" if row["replaced_by"] else ""
@@ -201,6 +204,11 @@ class CaseTools:
         if kind == "missing":
             if not self.searched:
                 return Outcome(False, "note: search before saying something is missing.", "note: missing, not searched")
+            if self.searched_where != {"messages", "library"}:
+                # The kit tells the student "I searched every group and every file": make it true.
+                left = "library" if "library" not in self.searched_where else "messages"
+                return Outcome(False, f"note: search the {left} too before saying something is missing.",
+                               f"note: missing, {left} not searched")
             if not text:
                 return Outcome(False, "note: say what's missing.", "note: missing with no text")
             return self._add({"kind": kind, "text": text, "quote": "", "source": None, "label": ""})

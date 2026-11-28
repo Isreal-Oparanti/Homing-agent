@@ -17,6 +17,7 @@ import hashlib
 import json
 import re
 import shutil
+import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -103,6 +104,26 @@ def version_key(name: str) -> str:
     stem = _VERSION_WORDS.sub(" ", stem)
     stem = re.sub(r"[^\w\s]", " ", stem)  # brackets left behind by "(final)"
     return re.sub(r"\s+", " ", stem).strip()
+
+
+def stage_attachment(location: str, staging: Path) -> Path:
+    """A file an export included, as a path the library can file.
+
+    A folder export gives a plain path. A zip export gives 'archive.zip::member': the member
+    is copied out, capped at MAX_BYTES, under its own base name only (no '../' from the zip),
+    into `staging`. Nothing is ever unpacked anywhere else.
+    """
+    if "::" not in location:
+        return Path(location)
+    archive_path, member = location.split("::", 1)
+    target = staging / clean_name(Path(member.replace("\\", "/")).name)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive_path) as archive, archive.open(member) as handle:
+        data = handle.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise GuardBlocked(f"Refused {target.name}: over the 50 MB limit.")
+    target.write_bytes(data)
+    return target
 
 
 def sha256_of(path: Path) -> str:

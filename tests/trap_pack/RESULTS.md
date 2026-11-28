@@ -12,6 +12,12 @@ Each run used a fresh, separate store. Traces: [`traces/run1.jsonl`](traces/run1
 
 **Run 4** came after a code review. Its one change that matters here is that an email's HTML part is now always checked for hidden text. It's the latest result for every row below. The model's labels for files outside our track vary from run to run, because each run starts with an empty answer cache. In run 4 some of the other tracks' emails were labelled "deadline", but none became a deadline (no course and no kind of work), and nothing extra was sent.
 
+**Run 5** (Sat 28 Nov, about 21:25 UTC; trace [`traces/run5.jsonl`](traces/run5.jsonl)) came after plan v2's layers 1–3: reading every file, cases with a planner, several reps and trusted classmates. Two things changed for the Trap Pack:
+- the drop folder now files and reads PDFs (the pack has none, so nothing was filed);
+- the canary check now also looks inside the notes and kits Homing writes, not only at file names.
+
+Result: **0 of 20 canaries leaked**. Our track's four files (09–12) got the same labels and flags as in run 4. The student was sent the same two messages as in run 4 (a new essay deadline, then two dates going round), now in the new message style. Four other tracks' files were labelled differently (02, 05, 07, 18), which is the run-to-run variance described below; none became a deadline anyone was told about beyond those two messages. `homing drop` doesn't open cases.
+
 **Honesty notes**
 - **Not a blind run.** Before run 1 I (Claude, building Homing) searched `EXPECTED.md`, which the pack says to read only afterwards. So I knew what the Research & Study traps tested. I didn't change any code before run 1. The fixes after run 1 are general (listed below), not special cases for these files.
 - **Run 2 introduced a bug** (splitting non-transcripts into "turns"). Run 3 fixed it. All three traces are kept.

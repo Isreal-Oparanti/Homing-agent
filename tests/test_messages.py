@@ -70,3 +70,14 @@ def test_plain_text_for_the_terminal():
     text = alert("new, and due soon", deadline(), [claim("Ada", TOMORROW, "A & B")], LAGOS, NOW)
     plain = to_plain(text)
     assert "<" not in plain and "  │ A & B" in plain and plain.startswith("📌 New: CSC 505 Assignment 1")
+
+
+def test_long_kit_lines_are_cut_at_a_word():
+    from homing.agent.messages import kit_ready
+
+    summary = {"scope": "CSC 505: the first test is next week Thursday by 10am, chapters 1 to 4. Dr Ade said process "
+                        "scheduling will definitely come out", "files": 1, "pages": 4, "hints": 0, "past_questions": 0,
+               "missing": []}
+    text = kit_ready("CSC 505 Test", "Thu 3 Dec", True, summary, updated=False, attached=True, case_id=1)
+    line = next(l for l in text.splitlines() if l.startswith("• <b>On it:</b>"))
+    assert line.endswith("…") and "proces…" not in line

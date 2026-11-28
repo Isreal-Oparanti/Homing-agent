@@ -64,6 +64,8 @@ flowchart LR
 
 | Command | Does |
 |---|---|
+| `homing demo [--mock] [--notify console\|telegram] [--speed N] [--record]` | The made-up class end to end, in its own folder (`.homing-demo`, emptied each run, and only if `homing demo` made it). Week 1: files read and noted, deadlines found, a case planned, a kit written. Week 2: the test moves, the case runs again. `--mock` replays recorded model answers (`demo/class/recorded.jsonl`): no key, no cost. **Built.** |
+| `homing --home DIR …` | Any command, on another Homing folder: `homing --home .homing-demo case show 1 --kit`. `homing stop` and `homing watch` already cover the demo's folder too. **Built.** |
 | `homing stats PATH…` | Counts messages, documents and course codes in exports. Prints no names or text. **Built.** |
 | `homing setup [--timetable IMG…] [--set K=V] [--finish]` | Works out the courses, official group, rep and timetable from the stored chats, and asks the student once about only the unsure items. `--finish` locks it. **Built.** |
 | `homing replay PATH… [--speed N] [--sort-days N] [--notify console\|telegram] [--linger-hours N]` | Feeds exports through the same pipeline, in time order. `--speed 0` (the default) runs as fast as possible. `--sort-days` sorts recent messages with the model. `--notify` sends alerts, and with `--speed` above 0 also briefs, on the replay's clock. With `--mock` (S11), model answers come from a recording, so no key is needed. **Built.** |

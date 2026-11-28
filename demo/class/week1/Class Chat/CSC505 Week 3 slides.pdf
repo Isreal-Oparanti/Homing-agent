@@ -1,0 +1,136 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R 12 0 R 14 0 R] /Count 6 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 143 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 790 Td
+(CSC 505 Week 3: Process scheduling) Tj
+T*
+(The scheduler decides which ready process runs next on the CPU.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 142 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 790 Td
+(Scheduling criteria) Tj
+T*
+(CPU utilisation, throughput, turnaround time, waiting time and response time.) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 156 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 790 Td
+(First come, first served \(FCFS\)) Tj
+T*
+(Processes run in the order they arrive. Short jobs can wait behind long ones.) Tj
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 178 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 790 Td
+(Shortest job first \(SJF\)) Tj
+T*
+(The process with the shortest next CPU burst runs first. It gives the lowest average waiting) Tj
+T*
+(time.) Tj
+ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 170 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 790 Td
+(Round robin \(RR\)) Tj
+T*
+(Each process gets a time quantum in turn. When the quantum ends, it goes to the back of the) Tj
+T*
+(queue.) Tj
+ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 15 0 R >>
+endobj
+15 0 obj
+<< /Length 167 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 790 Td
+(Worked example) Tj
+T*
+(This will definitely come out in the test: computing the average waiting time for FCFS, SJF) Tj
+T*
+(and RR.) Tj
+ET
+endstream
+endobj
+xref
+0 16
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000154 00000 n 
+0000000251 00000 n 
+0000000377 00000 n 
+0000000571 00000 n 
+0000000697 00000 n 
+0000000890 00000 n 
+0000001016 00000 n 
+0000001223 00000 n 
+0000001351 00000 n 
+0000001581 00000 n 
+0000001709 00000 n 
+0000001931 00000 n 
+0000002059 00000 n 
+trailer
+<< /Size 16 /Root 1 0 R >>
+startxref
+2278
+%%EOF

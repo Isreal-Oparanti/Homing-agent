@@ -324,3 +324,19 @@ def test_rebuilding_deadlines_keeps_cases_and_the_evidence_they_added(tmp_path):
     assert len(rebuilt) == 1
     assert store.case(case_id)["deadline_id"] == rebuilt[0]["id"]  # the case followed its deadline
     assert any(c["message_id"].startswith("page:") for c in store.claims_for(rebuilt[0]["id"]))  # the page claim stayed
+
+
+def test_missing_needs_both_searches_because_the_kit_says_so(tmp_path):
+    store, trace, book, deadline, _, _ = world(tmp_path)
+    handler, _ = planner([act("search_messages", query="CSC 505 format"),
+                          act("note", note_kind="missing", text="The test format"),
+                          act("search_library", query="format"),
+                          act("note", note_kind="missing", text="The test format"),
+                          act("give_up", text="done")])
+    runner, gateway = runner_for(tmp_path, store, trace, book, handler)
+    case_id = store.open_case(deadline["id"], goal_for(deadline), NOW)
+    asyncio.run(runner.run(case_id))
+    asyncio.run(gateway.aclose())
+    results = [s["result"] for s in store.case_steps(case_id)]
+    assert results[1] == "note: search the library too before saying something is missing."
+    assert results[3] == "note 1 added (missing)."

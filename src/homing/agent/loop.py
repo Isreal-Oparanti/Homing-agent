@@ -22,6 +22,8 @@ from homing.agent.cases import CaseDesk, CaseRunner
 from homing.agent.deadlines import Change, DeadlineBook
 from homing.agent.sort import BATCH_SIZE, sort_batch
 from homing.tools.calendar import Calendar
+from homing.tools.library import Library, course_from_name, stage_attachment
+from homing.verify.policy import GuardBlocked
 from homing.audit.killswitch import ensure_not_stopped, wait_for_stop
 from homing.audit.trace import Trace, new_run_id
 from homing.clock import FastClock
@@ -81,6 +83,10 @@ class Pipeline:
         self.book = book
         self.on_change = on_change
         self.preflags: dict[str, list[str]] = {}  # how each drop-folder file was read
+        # Replays file the files an export includes, like a live run files Telegram files.
+        self.library: Library | None = None
+        self.note_taker: Callable[[int], Awaitable[None]] | None = None
+        self.staging: Path | None = None
         self._failed: list[tuple[str, list[Message], int]] = []  # batches to retry
         self._batch_since: dict[str, float] = {}
         self.decisions = 0
@@ -111,6 +117,8 @@ class Pipeline:
         )
         if message.is_system or message.is_deleted:
             return
+        if is_new and self.library is not None:
+            await self._file_attachments(message)
 
         flags = screen(message.text)
         for note in self.preflags.get(message.id, []):
@@ -136,6 +144,24 @@ class Pipeline:
             batch.append(message)
             if len(batch) >= BATCH_SIZE:
                 await self.flush(message.channel)
+
+    async def _file_attachments(self, message: Message) -> None:
+        """File each included document or picture under its course, then take its notes."""
+        assert self.library is not None
+        for attachment in message.attachments:
+            if not attachment.included or not attachment.location or attachment.kind not in ("document", "image"):
+                continue
+            name = attachment.display_name or attachment.filename or "file"
+            try:
+                path = stage_attachment(attachment.location, (self.staging or Path(".")) / message.id.replace(":", "_"))
+                filed = self.library.file(path, display_name=name, course=course_from_name(f"{name} {message.text}"),
+                                          message_id=message.id)
+            except (GuardBlocked, OSError, ValueError) as error:
+                self.trace.emit("file_failed", str(error)[:200], message_id=message.id, name=name)
+                continue
+            if filed.status != "repeat" and filed.reading is not None and filed.reading.status == "read" \
+                    and self.note_taker is not None:
+                await self.note_taker(filed.material_id)
 
     async def flush_idle(self, idle_s: float = 10.0, every_s: float = 1.0, retry_s: float = 60.0) -> None:
         """Live runs: a group that goes quiet doesn't wait for 20 messages to be sorted,
@@ -315,6 +341,13 @@ async def run_replay(
         await on_case_change(change)
         if desk is not None:
             desk.notice(change)
+            await desk.run_queued()  # inline: the replay waits, so every run takes the same steps
+
+    library = Library(settings.library_dir, store, trace, clock)
+
+    async def take_notes(material_id: int) -> None:
+        if gateway is not None:
+            await library.take_notes(material_id, gateway, settings.model_judge)
 
     pipeline = Pipeline(
         store,
@@ -329,6 +362,9 @@ async def run_replay(
         on_change=on_change,
     )
     pipeline.preflags = preflags or {}
+    pipeline.library = library
+    pipeline.note_taker = take_notes
+    pipeline.staging = settings.home / "incoming"
     queue: asyncio.Queue[Message | None] = asyncio.Queue(maxsize=500)
     feeder = asyncio.create_task(
         feed(messages, queue, clock, max_gap=timedelta(hours=max_gap_hours), linger=timedelta(hours=linger_hours)),
@@ -339,9 +375,6 @@ async def run_replay(
     extra = []
     if notifier is not None and speed > 0:
         extra.append(asyncio.create_task(run_briefs(store, clock, tz, notifier, trace, persist=False), name="briefs"))
-    case_worker = asyncio.create_task(desk.work(), name="cases") if desk is not None else None
-    if case_worker is not None:
-        extra.append(case_worker)
 
     status, reason = "finished", "replay complete"
     try:
@@ -352,17 +385,6 @@ async def run_replay(
             status, reason = "stopped", f"token budget: {worker.exception()}"
         elif worker.exception() is not None:
             status, reason = "failed", repr(worker.exception())
-        elif desk is not None:
-            # The messages are done; let queued cases finish, with the kill switch still watching.
-            drain = asyncio.create_task(desk.queue.join(), name="cases-drain")
-            extra.append(drain)
-            done, _ = await asyncio.wait({drain, stopper, case_worker}, return_when=asyncio.FIRST_COMPLETED)
-            if stopper in done:
-                status, reason = "stopped", stopper.result()
-            elif case_worker in done and case_worker.exception() is not None:
-                error = case_worker.exception()
-                status, reason = ("stopped", f"token budget: {error}") if isinstance(error, BudgetExceeded) \
-                    else ("failed", repr(error))
     finally:
         # Cancel, don't finish: whatever was pending, including a model call, is dropped.
         for task in (feeder, worker, stopper, *extra):

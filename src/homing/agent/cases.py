@@ -141,7 +141,7 @@ class CaseRunner:
         tools = CaseTools(self.store, masker, self.tz, deadline=deadline, notebook=notebook, book=self.book,
                           now=self.clock.now())
         history: list[tuple[int, str, Outcome]] = []
-        refused: dict[str, tuple[int, str]] = {}  # a step refused once is turned away at once if repeated
+        refused: dict[str, tuple] = {}  # a refused step is turned away if repeated with nothing changed
         ended, reason = "steps", f"used all {self.max_steps} steps"
         run_tokens = 0
         try:
@@ -181,14 +181,18 @@ class CaseRunner:
                 self._emit("tool_call", f"{tool} {_args(action)}".strip(), tool=f"case.{tool}", case_id=case_id,
                            step=step, args=_args_detail(action))
                 signature = json.dumps({"tool": tool, **_args_detail(action)}, sort_keys=True, ensure_ascii=False)
-                if signature in refused:
-                    first, why = refused[signature]
+                # What could change a refusal: the notebook, where it has searched, what it has found, the claims.
+                stamp = (len(notebook), tuple(sorted(tools.searched_where)), len(tools.seen),
+                         len(self.store.claims_for(deadline["id"])))
+                if signature in refused and refused[signature][2] == stamp:
+                    first, why, _ = refused[signature]
                     outcome = Outcome(False, f"You tried exactly this at step {first}, and it was refused: {why} "
-                                             "Do something different.", "refused again: the same step as before")
+                                             "Nothing has changed since. Do something different.",
+                                      "refused again: the same step, nothing changed")
                 else:
                     outcome = tools.run(action)
                     if not outcome.ok:
-                        refused[signature] = (step, outcome.seen)
+                        refused[signature] = (step, outcome.seen, stamp)
                 self._emit("tool_result" if outcome.ok else "tool_error", outcome.summary, tool=f"case.{tool}",
                            case_id=case_id, step=step, **_trim(outcome.detail))
                 self.store.add_case_step(case_id, run=run, n=step, thought=thought, tool=tool,
@@ -387,20 +391,36 @@ class CaseDesk:
         return queued
 
     async def work(self) -> None:
+        """Live runs: cases run in the background, one at a time, while messages keep coming."""
         while True:
             case_id = await self.queue.get()
-            self._queued.discard(case_id)
             try:
-                await self.runner.run(case_id)
-            except (BudgetExceeded, asyncio.CancelledError):
-                raise  # the run's budget and the kill switch stop everything
-            except Exception as error:  # one broken case must not stop the agent  # noqa: BLE001
-                self.store.update_case(case_id, self.clock.now(), status="failed", reason=repr(error)[:200])
-                if self.trace is not None:
-                    self.trace.emit("case_blocked", f"case {case_id} failed: {repr(error)[:160]}", case_id=case_id,
-                                    status="failed")
+                await self._run_one(case_id)
             finally:
                 self.queue.task_done()
+
+    async def run_queued(self) -> None:
+        """Replays: run every queued case now, before the next message. The case sees exactly the
+        messages up to this point, so a replay gives the same steps every time, and recorded
+        answers (mock mode) match."""
+        while not self.queue.empty():
+            case_id = self.queue.get_nowait()
+            try:
+                await self._run_one(case_id)
+            finally:
+                self.queue.task_done()
+
+    async def _run_one(self, case_id: int) -> None:
+        self._queued.discard(case_id)
+        try:
+            await self.runner.run(case_id)
+        except (BudgetExceeded, asyncio.CancelledError):
+            raise  # the run's budget and the kill switch stop everything
+        except Exception as error:  # one broken case must not stop the agent  # noqa: BLE001
+            self.store.update_case(case_id, self.clock.now(), status="failed", reason=repr(error)[:200])
+            if self.trace is not None:
+                self.trace.emit("case_blocked", f"case {case_id} failed: {repr(error)[:160]}", case_id=case_id,
+                                status="failed")
 
 
 def _shown(text: object, limit: int) -> str:

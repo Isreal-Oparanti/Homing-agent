@@ -10,8 +10,8 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 | 1 | Reading: text by page, search, checking against what you hold, checked notes, the reading brief | must | CP-A, Sat 28 23:00 | **done Sat 28** ([step 15](steps/15-reading.md)) |
 | 2 | Cases: the planner, its tools, the case file, the study kit | must | CP-B, Sun 29 12:00: one case end to end on the demo class | **done Sat 28** ([step 16](steps/16-cases.md)) |
 | 3 | Who to believe: all the reps, then trusted classmates | must / should | | **done Sat 28** ([step 17](steps/17-people.md)) |
-| 4 | Revision sessions in free time, nudges, re-planning | should | | |
-| 5 | Judgeable: demo class, mock mode, README, fresh-clone test (was S11–S12) | must | Feature freeze, Sun 29 18:00 | |
+| 4 | Revision sessions in free time, nudges, re-planning | cut | | **cut Sat 28** (see PLAN change log) |
+| 5 | Judgeable: demo class, mock mode, README, fresh-clone test (was S11–S12) | must | Feature freeze, Sun 29 18:00 | **done Sat 28** ([step 18](steps/18-demo.md)) |
 
 Isreal records the video and submits (was S13), Sunday evening or Monday, by Mon 30 Nov 16:00 UTC.
 

@@ -50,7 +50,8 @@ def kit_markdown(case_id: int, deadline, notebook: list[dict], steps: int, tz: t
                 lines.append(f"- **{note['text']}**: {note['label']}")
                 lines.append(f"  > {note['quote']}")
             else:
-                lines.append(f"- \"{note['quote']}\" ({note['label']})" + (f": {note['text']}" if note["text"] else ""))
+                # Only the quote and its source: the planner's own paraphrase stays in the case file.
+                lines.append(f"- \"{note['quote']}\" ({note['label']})")
         lines.append("")
     elsewhere = [note for note in notebook if note["kind"] == "file_elsewhere"]
     missing = [note for note in notebook if note["kind"] == "missing"]

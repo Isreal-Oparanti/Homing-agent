@@ -1,0 +1,32 @@
+{
+  "courses": [
+    "CSC 505",
+    "CPE 517"
+  ],
+  "official_channels": [
+    "CSC 505 Announcements"
+  ],
+  "reps": [
+    "Ada Okafor"
+  ],
+  "trusted": [
+    "Kemi"
+  ],
+  "timetable": [
+    {
+      "day": "Monday",
+      "start": "08:00",
+      "end": "10:00",
+      "course": "CPE 517",
+      "venue": "Lab 2"
+    },
+    {
+      "day": "Thursday",
+      "start": "10:00",
+      "end": "12:00",
+      "course": "CSC 505",
+      "venue": "Hall B"
+    }
+  ],
+  "setup_finished": true
+}

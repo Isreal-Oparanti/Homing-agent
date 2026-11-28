@@ -1,0 +1,80 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 202 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 790 Td
+(CSC 505 Test, 2024) Tj
+T*
+(Q1. Define an operating system and list three of its functions.) Tj
+T*
+(Q2. Draw the five-state process model and explain each transition.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 206 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 790 Td
+(Q3. Using round robin with a time quantum of 4 ms, compute the average waiting time for P1,) Tj
+T*
+(P2 and P3.) Tj
+T*
+(Q4. Explain paging and the role of the page table.) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 157 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 790 Td
+(Q5. State the four conditions necessary for deadlock.) Tj
+T*
+(Q6. Explain the banker's algorithm for deadlock avoidance.) Tj
+ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000133 00000 n 
+0000000230 00000 n 
+0000000356 00000 n 
+0000000609 00000 n 
+0000000735 00000 n 
+0000000992 00000 n 
+0000001118 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+1326
+%%EOF

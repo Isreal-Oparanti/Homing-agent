@@ -6,16 +6,29 @@ See docs/01-architecture.md#commands.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from homing.commands import agent, cases, inputs, library
+from homing.commands import demo as demo_command
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="homing", description="Keeps each university course in order from the class chats."
+        prog="homing", description="Gets a student ready for every class and test, from their class chats."
     )
+    parser.add_argument("--home", dest="global_home", default=None,
+                        help="Use this Homing folder instead of the one in .env (e.g. --home .homing-demo)")
     commands = parser.add_subparsers(dest="command", required=True)
+
+    demo = commands.add_parser("demo", help="Run the made-up class end to end in its own folder (.homing-demo).")
+    demo.add_argument("--mock", action="store_true", help="Use the recorded model answers: no key, no cost")
+    demo.add_argument("--record", action="store_true", help="Record this run's model answers for --mock")
+    demo.add_argument("--speed", type=float, default=0.0, help="Clock speed; 0 runs as fast as possible")
+    demo.add_argument("--notify", choices=["console", "telegram"], default="console",
+                      help="Where the student's messages go (telegram: your own bot and chat, from .env)")
+    demo.add_argument("--class-dir", default="demo/class", help="The made-up class (default demo/class)")
+    demo.add_argument("--demo-home", default=".homing-demo", help="The demo's own folder, emptied each run")
 
     stats = commands.add_parser(
         "stats", help="Count messages, documents and course codes in WhatsApp exports. Prints no names or text."
@@ -113,8 +126,13 @@ def main(argv: list[str] | None = None) -> int:
         except (AttributeError, ValueError):
             pass
     args = build_parser().parse_args(argv)
+    if args.global_home:
+        os.environ["HOMING_HOME"] = args.global_home  # load_settings: the environment wins over .env
     day_first = _day_first(args) if hasattr(args, "day_first") else None
 
+    if args.command == "demo":
+        return demo_command.demo(class_dir=args.class_dir, home=args.demo_home, mock=args.mock, record=args.record,
+                                 speed=args.speed, notify=args.notify)
     if args.command == "stats":
         return inputs.stats(args.paths, day_first=day_first, mask_groups=args.mask_groups)
     if args.command == "replay":

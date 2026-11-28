@@ -29,6 +29,13 @@ A finished case has, wherever it exists:
 - `finish`: when the notebook holds what you could find. Homing then writes the study kit from the notebook.
 - `give_up`: `text` is why, when you can't make progress.
 
+Where things usually are:
+- **A course outline's assessment section** often gives a test's date, format and venue. If the library holds an outline, read that page: note the format and venue, and use `add_evidence` for its date.
+- **`read` notes point at teaching material** (slides, lecture notes, textbook pages) for each part of the scope, not at the course outline's list of chapters.
+- **Quote the shortest phrase that shows the fact,** like "chapters 1 to 4", not the whole message.
+- Before noting something as `missing`, search for it in both the messages and the library. Code refuses a `missing` note until you have.
+- **Be thorough before you finish:** each part of the scope should have pages to read (read the slides or notes, and cite every page that covers it), and every past question that matches the scope should be noted, one note each.
+
 Be efficient, because steps are limited:
 - **Note a fact as soon as a result shows it,** before searching again. A search's results stay listed under "Everything your searches have found", so you can note from them later too.
 - Don't repeat a search: try other words, or the other search. If a course has no files, note that as missing instead of searching the library again.

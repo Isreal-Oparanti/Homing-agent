@@ -169,7 +169,11 @@ def watch(trace: str | None, *, show_all: bool, once: bool) -> int:
     from homing.audit.monitor import watch as follow
 
     settings = load_settings()
-    path = Path(trace) if trace else latest_trace(settings.traces_dir)
+    if trace:
+        path = Path(trace)
+    else:  # the newest run anywhere: the student's own, or the demo's
+        found = [p for p in (latest_trace(settings.traces_dir), latest_trace(DEMO_HOME / "traces")) if p]
+        path = max(found, key=lambda p: p.stat().st_mtime) if found else None
     if path is None or not path.exists():
         print("No trace to watch yet. Start a run first (homing run, homing replay, homing drop).")
         return 1
@@ -181,11 +185,19 @@ def watch(trace: str | None, *, show_all: bool, once: bool) -> int:
 
 
 def stop(*, clear: bool) -> int:
+    """One action stops everything: the student's agent, and a demo running in its own folder."""
     settings = load_settings()
+    files = [settings.stop_file]
+    if (DEMO_HOME / ".homing-demo-home").exists() and DEMO_HOME.resolve() != settings.home.resolve():
+        files.append(DEMO_HOME / "STOP")
     if clear:
-        removed = clear_stop(settings.stop_file)
-        print("Kill switch cleared. Runs can start." if removed else "The kill switch wasn't on.")
+        removed = [clear_stop(path) for path in files]
+        print("Kill switch cleared. Runs can start." if any(removed) else "The kill switch wasn't on.")
         return 0
-    request_stop(settings.stop_file)
-    print(f"Kill switch on. Any running agent stops within a second. ({settings.stop_file})")
+    for path in files:
+        request_stop(path)
+    print(f"Kill switch on. Any running agent stops within a second. ({', '.join(str(p) for p in files)})")
     return 0
+
+
+DEMO_HOME = Path(".homing-demo")
