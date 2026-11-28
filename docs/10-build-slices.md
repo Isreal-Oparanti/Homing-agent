@@ -1,6 +1,10 @@
 # 10 · Build slices
 
-How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was **Fri 27 Nov 18:00**, and code freeze is **Mon 30 Nov 18:00**. We aim to submit by **Mon 16:00**.
+How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was **Fri 27 Nov 18:00**, and code freeze is **Mon 30 Nov 18:00**.
+
+**Re-planned Sat 28 Nov, 11:45 UTC:** Isreal has class on Monday and may not be free, so **everything finishes Sunday night**. Monday is only a buffer.
+- **Saturday:** S8 briefs, S9 drop folder and Trap Pack, S10 live view, S11 demo class and mock mode.
+- **Sunday:** polish, S12 fresh-clone test and final README, S13 video and submission, by Sunday 21:00 Lagos.
 
 **A slice** is a piece of work that ends in something you can see working on real data. It's never "half the backend". Each slice lists:
 - what it builds;
@@ -29,7 +33,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 | S5 | Deadlines, evidence rules, calendar | Sat 28 | 3 | P0 | **done** ([step 7](steps/07-deadlines.md)) · **CP1 met Sat 10:00** |
 | S6 | Setup (plug and play) | Sun 29 | 3 | P0 | **done Sat 28** ([step 8](steps/08-setup.md)); Isreal answered the one question |
 | S7 | Telegram live, alerts, kill switch | Sun 29 | 4 | P0 | **done Sat 28**, live-tested on @homing_agent_bot ([step 9](steps/09-live-telegram.md)) |
-| S8 | Briefs and the fast clock | Sun 29 | 2.5 | P0 | |
+| S8 | Briefs and the fast clock | Sun 29 | 2.5 | P0 | **done Sat 28** ([step 10](steps/10-briefs.md)) |
 | S9 | Drop folder + Trap Pack | Sun 29 | 3 | P0 | |
 | S10 | Live view (`homing watch`) | Sun 29 | 1 | P0 | |
 | S11 | Made-up class + mock mode | Mon 30 | 3 | P0 | |

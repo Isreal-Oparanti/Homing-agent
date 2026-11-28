@@ -65,3 +65,38 @@ class Notifier:
         )
         self._emit("delivery", f"{kind} sent to the student", kind=kind, telegram_message_id=sent.get("message_id"))
         return True
+
+
+class ConsoleNotifier:
+    """The same contract as Notifier, printed to the terminal: for judges without Telegram and for replays."""
+
+    def __init__(self, store: Store, trace: Trace | None, clock: Clock, tz: tzinfo, *, run_id: str | None = None,
+                 alert_cap: int = ALERT_CAP, out=print) -> None:
+        self.store = store
+        self.trace = trace
+        self.clock = clock
+        self.tz = tz
+        self.run_id = run_id
+        self.alert_cap = alert_cap
+        self.out = out
+
+    async def send(self, text: str, *, kind: str = "alert", chat_id: str | int | None = None) -> bool:
+        if self.trace is not None:
+            self.trace.emit("tool_call", f"send a {kind}", tool="notify.send", kind=kind, length=len(text))
+        if chat_id is not None:
+            if self.trace is not None:
+                self.trace.emit("guard_blocked", "Homing only messages the student.", tool="notify.send")
+            return False
+        if kind == "alert":
+            local_now = self.clock.now().astimezone(self.tz)
+            midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+            if self.store.deliveries_since("alert", midnight) >= self.alert_cap:
+                if self.trace is not None:
+                    self.trace.emit("guard_blocked", "Today's alert cap is reached.", tool="notify.send")
+                return False
+        stamp = self.clock.now().astimezone(self.tz).strftime("%a %d %b %H:%M")
+        self.out(f"\n[{stamp}] to the student ({kind}):\n{text}\n")
+        self.store.add_delivery(kind=kind, sent_at=self.clock.now(), text=text, telegram_message_id="", run_id=self.run_id)
+        if self.trace is not None:
+            self.trace.emit("delivery", f"{kind} shown in the terminal", tool="notify.send", kind=kind)
+        return True

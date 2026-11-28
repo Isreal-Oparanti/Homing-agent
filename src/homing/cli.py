@@ -58,6 +58,14 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Also sort, with the model, messages from the last N days of the export, and check every label.",
     )
+    replay_command.add_argument(
+        "--notify", choices=["console", "telegram"], default=None,
+        help="Send alerts (and, with --speed above 0, briefs) to the terminal or to the student on Telegram.",
+    )
+    replay_command.add_argument(
+        "--linger-hours", type=float, default=0.0,
+        help="Keep the clock running this long after the last message, so later briefs still go out.",
+    )
     _add_date_order(replay_command)
 
     library_command = commands.add_parser("library", help="File study materials, or list the library.")
@@ -100,6 +108,8 @@ def main(argv: list[str] | None = None) -> int:
             max_gap_hours=args.max_gap_hours,
             day_first=day_first,
             sort_days=args.sort_days,
+            notify=args.notify,
+            linger_hours=args.linger_hours,
         )
     if args.command == "library":
         return _library(args.action, getattr(args, "files", []), course=getattr(args, "course", ""))
@@ -357,12 +367,16 @@ def _replay(
     max_gap_hours: float,
     day_first: bool | None,
     sort_days: float | None,
+    notify: str | None = None,
+    linger_hours: float = 0.0,
 ) -> int:
     from datetime import UTC, datetime, timedelta
     from zoneinfo import ZoneInfo
 
     from homing.agent.loop import run_replay
     from homing.sources.replay import load_messages
+    from homing.sources.telegram import TelegramClient
+    from homing.tools.notify import ConsoleNotifier, Notifier
 
     settings = load_settings()
     sort_since = None
@@ -379,17 +393,36 @@ def _replay(
             print(str(error), file=sys.stderr)
             return 1
         sort_since = latest - timedelta(days=sort_days)
-    try:
-        result = asyncio.run(
-            run_replay(
+    tz = ZoneInfo(settings.timezone)
+    if notify == "telegram" and not (settings.telegram_bot_token and settings.student_telegram_id):
+        print("--notify telegram needs TELEGRAM_BOT_TOKEN and HOMING_STUDENT_TELEGRAM_ID in .env.", file=sys.stderr)
+        return 1
+
+    async def main() -> object:
+        client = TelegramClient(settings.telegram_bot_token) if notify == "telegram" else None
+
+        def factory(store, trace, clock, run_id):
+            if notify == "telegram":
+                return Notifier(client, settings.student_telegram_id, store, trace, clock, tz, run_id=run_id)
+            return ConsoleNotifier(store, trace, clock, tz, run_id=run_id)
+
+        try:
+            return await run_replay(
                 settings,
                 paths,
                 speed=speed,
                 max_gap_hours=max_gap_hours,
                 day_first=day_first,
                 sort_since=sort_since,
+                notifier_factory=factory if notify else None,
+                linger_hours=linger_hours,
             )
-        )
+        finally:
+            if client is not None:
+                await client.aclose()
+
+    try:
+        result = asyncio.run(main())
     except (StopActive, ExportError) as error:
         print(str(error), file=sys.stderr)
         return 1

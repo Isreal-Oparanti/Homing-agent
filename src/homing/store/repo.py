@@ -323,13 +323,35 @@ class Store:
         path: str,
         first_message_id: str | None,
         replaces_id: int | None,
+        added_at: datetime | None = None,
     ) -> int:
         cursor = self._conn.execute(
-            "INSERT INTO materials (course, sha256, display_name, path, first_message_id, replaces_id) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (course, sha256, display_name, path, first_message_id, replaces_id),
+            "INSERT INTO materials (course, sha256, display_name, path, first_message_id, replaces_id, added_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (course, sha256, display_name, path, first_message_id, replaces_id, iso(added_at or datetime.now(UTC))),
         )
         return int(cursor.lastrowid)
+
+    def materials_added_since(self, since: datetime) -> list[sqlite3.Row]:
+        return self._conn.execute(
+            "SELECT * FROM materials WHERE added_at >= ? ORDER BY course, added_at", (iso(since),)
+        ).fetchall()
+
+    def latest_materials(self, course: str, limit: int = 3) -> list[sqlite3.Row]:
+        return self._conn.execute(
+            "SELECT m.* FROM materials m WHERE m.course = ? "
+            "AND NOT EXISTS (SELECT 1 FROM materials n WHERE n.replaces_id = m.id) "
+            "ORDER BY m.id DESC LIMIT ?",
+            (course, limit),
+        ).fetchall()
+
+    def deadlines_due_between(self, start: datetime, end: datetime) -> list[sqlite3.Row]:
+        """Deadlines to plan for in a window, including disputed and cancelled ones."""
+        return self._conn.execute(
+            "SELECT * FROM deadlines WHERE planning_due_at >= ? AND planning_due_at < ? "
+            "ORDER BY planning_due_at",
+            (iso(start), iso(end)),
+        ).fetchall()
 
     def all_materials(self) -> list[sqlite3.Row]:
         return self._conn.execute(

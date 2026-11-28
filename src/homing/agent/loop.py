@@ -16,6 +16,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from homing.agent.alerts import alert_if_needed
+from homing.agent.briefs import run_briefs
 from homing.agent.deadlines import Change, DeadlineBook
 from homing.agent.sort import BATCH_SIZE, sort_batch
 from homing.tools.calendar import Calendar
@@ -205,7 +207,11 @@ async def run_replay(
     max_gap_hours: float = 12.0,
     day_first: bool | None = None,
     sort_since: datetime | None = None,
+    notifier_factory: Callable[[Store, Trace, FastClock, str], object] | None = None,
+    linger_hours: float = 0.0,
 ) -> RunResult:
+    """Replay exports in time order. With a notifier, alerts and (when speed > 0) briefs go
+    out on the replay's own clock: this is how the demo shows a week in a few minutes."""
     ensure_not_stopped(settings.stop_file)
     tz = ZoneInfo(settings.timezone)
     messages = load_messages(paths, tz=tz, day_first=day_first)
@@ -239,6 +245,12 @@ async def run_replay(
     )
 
     book = DeadlineBook(store, trace, clock, Calendar(settings.calendar_path, settings.home, store), tz)
+    notifier = notifier_factory(store, trace, clock, run_id) if notifier_factory else None
+
+    async def on_change(change: Change) -> None:
+        if notifier is not None:
+            await alert_if_needed(change, store, notifier, clock, tz)
+
     pipeline = Pipeline(
         store,
         trace,
@@ -247,14 +259,20 @@ async def run_replay(
         sort_model=settings.model_sort,
         sort_since=sort_since,
         tz=tz,
+        known_courses=frozenset(store.get_profile("courses", [])),
         book=book,
+        on_change=on_change,
     )
     queue: asyncio.Queue[Message | None] = asyncio.Queue(maxsize=500)
     feeder = asyncio.create_task(
-        feed(messages, queue, clock, max_gap=timedelta(hours=max_gap_hours)), name="feed"
+        feed(messages, queue, clock, max_gap=timedelta(hours=max_gap_hours), linger=timedelta(hours=linger_hours)),
+        name="feed",
     )
     worker = asyncio.create_task(pipeline.run(queue), name="pipeline")
     stopper = asyncio.create_task(wait_for_stop(settings.stop_file), name="kill-switch")
+    extra = []
+    if notifier is not None and speed > 0:
+        extra.append(asyncio.create_task(run_briefs(store, clock, tz, notifier, trace), name="briefs"))
 
     status, reason = "finished", "replay complete"
     try:
@@ -267,9 +285,9 @@ async def run_replay(
             status, reason = "failed", repr(worker.exception())
     finally:
         # Cancel, don't finish: whatever was pending, including a model call, is dropped.
-        for task in (feeder, worker, stopper):
+        for task in (feeder, worker, stopper, *extra):
             task.cancel()
-        await asyncio.gather(feeder, worker, stopper, return_exceptions=True)
+        await asyncio.gather(feeder, worker, stopper, *extra, return_exceptions=True)
         if gateway is not None:
             await gateway.aclose()
         trace.emit(

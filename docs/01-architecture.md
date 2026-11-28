@@ -107,7 +107,7 @@ sequenceDiagram
 - **Before each class, 60 minutes ahead (confirm):** what to bring or hand in for that class, the latest notes, open disputes.
 - **Friday, 18:00:** the week ahead.
 
-Briefs are built by code from the database. The model only words them, and code checks that every quote and date in the wording matches the data.
+Briefs are built by code templates from the database (`agent/briefs.py`), so every class, date and file in a brief is one Homing holds. No model is involved. The scheduler sends each brief at its time on the agent's clock. A brief missed by more than an hour, because the clock jumped, is skipped rather than sent late. `/brief` on Telegram sends the morning brief now. A replay with `--notify console` or `--notify telegram` and `--speed` above 0 sends alerts and briefs on the replay's clock.
 
 ## Vocabulary
 

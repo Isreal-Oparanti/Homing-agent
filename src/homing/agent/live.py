@@ -13,9 +13,9 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from homing.agent.alerts import why_alert
+from homing.agent.alerts import alert_if_needed
+from homing.agent.briefs import morning, run_briefs
 from homing.agent.deadlines import Change, DeadlineBook
-from homing.agent.judge import explain
 from homing.agent.loop import Pipeline, RunResult
 from homing.audit.killswitch import ensure_not_stopped, request_stop, wait_for_stop
 from homing.audit.trace import Trace, new_run_id
@@ -48,6 +48,7 @@ async def run_live(
     model_transport: httpx.AsyncBaseTransport | None = None,
     poll_timeout: int = 50,
     idle_flush_s: float = 10.0,
+    briefs: bool = True,
 ) -> RunResult:
     ensure_not_stopped(settings.stop_file)
     if not settings.telegram_bot_token or not settings.student_telegram_id:
@@ -76,15 +77,10 @@ async def run_live(
     notifier = Notifier(client, settings.student_telegram_id, store, trace, clock, tz, run_id=run_id)
     calendar = Calendar(settings.calendar_path, settings.home, store)
     book = DeadlineBook(store, trace, clock, calendar, tz)
-    library = Library(settings.library_dir, store, trace)
+    library = Library(settings.library_dir, store, trace, clock)
 
     async def on_change(change: Change) -> None:
-        reason = why_alert(change, clock.now())
-        if reason is None:
-            return
-        deadline = store.deadline(change.deadline_id)
-        text = explain(deadline, store.claims_for(change.deadline_id), tz)
-        await notifier.send(f"{text}\n\n(Why now: {reason}.)", kind="alert")
+        await alert_if_needed(change, store, notifier, clock, tz)
 
     pipeline = Pipeline(
         store,
@@ -115,7 +111,7 @@ async def run_live(
                 kind="reply",
             )
         elif command == "/brief":
-            await notifier.send("Briefs on demand come with the next update.", kind="reply")
+            await notifier.send(morning(store, clock.now(), tz), kind="brief")
 
     async def file_attachments(message: Message) -> None:
         for attachment in message.attachments:
@@ -158,6 +154,8 @@ async def run_live(
         asyncio.create_task(pipeline.run(queue), name="pipeline"),
         asyncio.create_task(pipeline.flush_idle(idle_flush_s), name="flush-idle"),
     }
+    if briefs:
+        tasks.add(asyncio.create_task(run_briefs(store, clock, tz, notifier, trace), name="briefs"))
     stopper = asyncio.create_task(wait_for_stop(settings.stop_file), name="kill-switch")
     status, reason = "finished", ""
     try:

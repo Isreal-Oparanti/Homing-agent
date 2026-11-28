@@ -39,7 +39,8 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `store/` · `config.py` · `clock.py` | SQLite state, settings, the real and fast clocks | built |
 | `sources/replay.py` · `agent/loop.py` | Replays exports through the pipeline in time order; the run with its kill switch | built (storing only) |
 | `sources/telegram.py` · `agent/live.py` | Live group messages and files; `homing run` with `/stop` and `/status` | built |
-| `agent/alerts.py` · `tools/notify.py` | What can't wait; messages only to the student | built |
+| `agent/alerts.py` · `tools/notify.py` | What can't wait; messages only to the student (Telegram, or the terminal for judges) | built |
+| `agent/briefs.py` | Morning, before-class and Friday briefs, on the agent's clock; `/brief` | built |
 | `sources/drop_folder.py` | Emails, web pages, PDFs and transcripts | planned |
 | `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | planned |
 | `tools/library.py` | Files study materials under their course, keeps each once, recognises new versions | built |

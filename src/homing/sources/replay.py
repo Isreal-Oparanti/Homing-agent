@@ -33,11 +33,17 @@ async def feed(
     clock: FastClock,
     *,
     max_gap: timedelta = timedelta(hours=12),
+    linger: timedelta = timedelta(0),
 ) -> None:
-    """Put each message on the queue at its time, then None to say the replay is over."""
+    """Put each message on the queue at its time, then None to say the replay is over.
+
+    linger keeps the clock running after the last message, so briefs due after it still go out.
+    """
     for message in messages:
         if message.sent_at - clock.now() > max_gap:
             clock.jump_to(message.sent_at - timedelta(minutes=1))
         await clock.sleep_until(message.sent_at)
         await queue.put(message)
+    if linger and messages:
+        await clock.sleep_until(messages[-1].sent_at + linger)
     await queue.put(None)

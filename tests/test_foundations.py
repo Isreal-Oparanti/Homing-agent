@@ -58,10 +58,12 @@ def test_store_keeps_each_message_once(tmp_path):
 
 
 def test_migrations_run_once(tmp_path):
+    from homing.store.db import MIGRATIONS
+
     conn = connect(tmp_path / "homing.db")
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS)
     migrate(conn)  # a second run changes nothing and doesn't fail
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS)
 
 
 def test_store_refuses_times_without_a_zone():

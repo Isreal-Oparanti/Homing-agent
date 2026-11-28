@@ -128,7 +128,11 @@ CREATE TABLE model_cache (
 );
 """
 
-MIGRATIONS: list[str] = [_V1]
+_V2 = """
+ALTER TABLE materials ADD COLUMN added_at TEXT;
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2]
 
 
 def connect(path: Path) -> sqlite3.Connection:

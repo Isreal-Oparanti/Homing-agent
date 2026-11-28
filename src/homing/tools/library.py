@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from homing.audit.trace import Trace
+from homing.clock import Clock
 from homing.store.repo import Store
 from homing.verify.policy import GuardBlocked, require_inside
 
@@ -74,10 +75,11 @@ def sha256_of(path: Path) -> str:
 
 
 class Library:
-    def __init__(self, root: Path, store: Store, trace: Trace | None) -> None:
+    def __init__(self, root: Path, store: Store, trace: Trace | None, clock: Clock | None = None) -> None:
         self.root = root
         self.store = store
         self.trace = trace
+        self.clock = clock  # the agent's clock, so a replayed file arrives at its replayed time
 
     def _emit(self, type_: str, summary: str, **detail: object) -> None:
         if self.trace is not None:
@@ -151,6 +153,7 @@ class Library:
             path=str(destination),
             first_message_id=message_id,
             replaces_id=older["id"] if older else None,
+            added_at=self.clock.now() if self.clock else None,
         )
         if older is not None:
             return Filed(material_id, course, destination, "new_version", older["display_name"])
