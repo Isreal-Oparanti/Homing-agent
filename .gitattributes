@@ -1,0 +1,7 @@
+# Files whose exact bytes matter are never converted on checkout.
+# The demo's recorded model answers only match if the chats reach the model byte for byte,
+# and a PDF's offsets break if its line endings change.
+*.pdf binary
+demo/** -text
+traces/*.jsonl -text
+tests/trap_pack/traces/*.jsonl -text
