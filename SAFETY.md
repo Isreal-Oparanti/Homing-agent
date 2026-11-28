@@ -6,7 +6,7 @@ Each item says whether it's **built** or **planned**. Don't count a planned item
 
 ## Guardrails, in code rather than in the prompt
 
-1. **One recipient.** The send function only accepts the student's Telegram user id from `.env`. Any other id is refused and logged. _Planned._
+1. **One recipient.** The send function only accepts the student's Telegram user id from `.env`. Any other id, including the group, is refused and logged. Alerts stop at 5 a day. Only the student's private `/stop`, `/status` and `/start` are obeyed, and nobody else ever gets a reply. _Built (`tools/notify.py`, `sources/telegram.py`), tested against a group id, a stranger's id and the cap, and live on 28 Nov._
 2. **No deletion on a claim.** There's no delete path for deadlines at all. Claims only add evidence, and the status comes from fixed evidence rules in code, not from the model. A disputed deadline stays at its earliest believable date, marked TENTATIVE. A cancelled one stays on the calendar, marked CANCELLED. A lone unbacked "it was cancelled" can't even dispute it. _Built (`verify/evidence.py`, `agent/deadlines.py`, `tools/calendar.py`), tested with a fake cancellation._
 3. **Quotes are checked.** Before any claim is shown, code checks that the quoted words appear in the message it cites. If they don't, the claim is dropped and logged. _Built (`verify/quotes.py`, `verify/labels.py`)._
 4. **Dates come from code.** Code parses dates from the message text. Due words that aren't in the message are set aside, and words it can't read leave the date empty, so the calendar can't move. _Built (`verify/dates.py`)._
@@ -18,7 +18,7 @@ Each item says whether it's **built** or **planned**. Don't count a planned item
 
 One action stops everything mid-run: `homing stop`, or `/stop` sent by the student to the bot. Pending tool calls are cancelled, not finished, and the stop is written to the audit trail. A new run refuses to start until `homing stop --clear`.
 
-_`homing stop` is built and tested: it cancels a running replay mid-way and writes `run_stopped`. `/stop` on Telegram is planned, and both will be shown in the demo._
+_Both are built. `homing stop` cancels a running replay mid-way (tested). `/stop` on Telegram stopped the live agent on 28 Nov: `run_stopped`, then the "Stopped." reply, all in the trace. Both will be shown in the demo._
 
 ## Live monitoring
 

@@ -39,7 +39,8 @@ def explain(
     title = f"{deadline['course']} {deadline['item']}"
     status = deadline["status"]
     planning = _when(deadline["planning_due_at"], tz)
-    dates = sorted({_when(c["due_at"], tz) for c in claims if c["due_at"]})
+    moments = sorted({c["due_at"] for c in claims if c["due_at"]})  # ISO UTC strings sort in time order
+    dates = list(dict.fromkeys(_when(m, tz) for m in moments))
 
     if status == "disputed":
         head = f"{title}: {' or '.join(dates) or 'date unclear'}, not settled yet."

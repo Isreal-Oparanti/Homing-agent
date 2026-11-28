@@ -38,12 +38,13 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `stats.py` · `privacy.py` | Counts what's in exports; masks names and numbers | built |
 | `store/` · `config.py` · `clock.py` | SQLite state, settings, the real and fast clocks | built |
 | `sources/replay.py` · `agent/loop.py` | Replays exports through the pipeline in time order; the run with its kill switch | built (storing only) |
-| `sources/telegram.py` · `drop_folder.py` | Live groups; emails, web pages, PDFs and transcripts | planned |
+| `sources/telegram.py` · `agent/live.py` | Live group messages and files; `homing run` with `/stop` and `/status` | built |
+| `agent/alerts.py` · `tools/notify.py` | What can't wait; messages only to the student | built |
+| `sources/drop_folder.py` | Emails, web pages, PDFs and transcripts | planned |
 | `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | planned |
 | `tools/library.py` | Files study materials under their course, keeps each once, recognises new versions | built |
 | `agent/deadlines.py` · `agent/judge.py` | Claims to deadlines; a plain explanation of each | built |
 | `tools/calendar.py` | `calendar.ics`, rewritten whenever a deadline changes | built |
-| `tools/notify.py` | Messages to the student | planned |
 | `agent/sort.py` | Labels batches of 20 consecutive messages with the model | built |
 | `agent/setup.py` | Works out the courses, official group, rep and timetable; asks once | built |
 | `verify/` | Quote checks, date parsing, evidence rules, injection screen, policy guards | built |

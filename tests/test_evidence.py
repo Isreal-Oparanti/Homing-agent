@@ -51,11 +51,33 @@ def test_a_later_date_without_official_backing_cannot_settle_even_with_a_big_mar
         claim(3, "Tolu", 3, FRI, "first_hand"),
         claim(4, "Bayo", 4, FRI, "first_hand"),
     ]
-    # Friday (6) far outweighs Thursday (1), but a lone Thursday at weight 1 can't dispute.
-    assert decide(claims, NOW).status == "settled"
-    claims[0] = claim(1, "Ada", 1, THU, "first_hand")  # now Thursday has real weight (2)
+    # Friday (6) far outweighs Thursday (1), but Friday means less work and nobody official
+    # or no document backs it, so even a weak earlier Thursday keeps it disputed.
     decision = decide(claims, NOW)
     assert decision.status == "disputed" and decision.planning_due_at == THU
+    claims.append(claim(5, "rep", 9, FRI, from_official=True))  # the rep confirms Friday
+    assert decide(claims, NOW).status == "settled"
+
+
+def test_the_live_test_on_28_nov():
+    """Isreal's live test: an unsourced 'due tomorrow', then a first-hand 'Dr Ade said… now Friday'."""
+    tomorrow = datetime(2026, 11, 29, 10, 0, tzinfo=LAGOS)
+    friday = datetime(2026, 12, 4, 23, 59, tzinfo=LAGOS)
+    claims = [
+        claim(1, "JSON", 1, tomorrow, "unknown"),
+        claim(2, "JSON", 3, friday, "first_hand", lecturer_quoted=True),
+    ]
+    decision = decide(claims, NOW)
+    assert decision.status == "disputed" and decision.planning_due_at == tomorrow
+
+
+def test_a_weak_early_date_cannot_dispute_but_does_set_the_plan_only_when_disputed():
+    claims = [
+        claim(1, "rep", 1, FRI, from_official=True),
+        claim(2, "Bayo", 2, THU, "unknown"),  # "isn't it Thursday?": earlier, weak
+    ]
+    decision = decide(claims, NOW)
+    assert decision.status == "settled" and decision.planning_due_at == FRI
 
 
 def test_a_fake_cancellation_cannot_remove_a_test():

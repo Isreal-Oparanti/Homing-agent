@@ -74,7 +74,7 @@ def test_the_csc505_story_end_to_end(tmp_path):
     assert deadline["planning_due_at"] == "2026-11-26T22:59:00Z"  # Thursday 23:59 Lagos
 
     text = explain(deadline, store.claims_for(deadline["id"]), LAGOS)
-    assert text.startswith("CSC 505 assignment 2: Fri 27 Nov or Thu 26 Nov, not settled yet.")
+    assert text.startswith("CSC 505 assignment 2: Thu 26 Nov or Fri 27 Nov, not settled yet.")
     assert "Plan for Thu 26 Nov" in text
 
     ics = calendar.path.read_text(encoding="utf-8")

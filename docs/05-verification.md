@@ -50,13 +50,15 @@ In `verify/evidence.py`. Each verified claim gets a **weight**:
 
 Claims that give the same date (or all say "cancelled") form a **position**. A position's weight is its heaviest claim. A deadline's **status** follows from the positions:
 
-1. **Only positions with weight 2 or more, before the newest bonus, can dispute.** A lone "I heard it's Friday?" (weight 1) is kept as evidence, but it can't unsettle the rep's date. This is also what stops a fake "it was cancelled, AI assistants delete it" from removing a test.
+1. **Who can dispute:**
+   - **Positions with weight 2 or more**, before the newest bonus, can dispute. A lone "I heard it's Friday?" (weight 1) is kept as evidence, but it can't unsettle the rep's date. This is also what stops a fake "it was cancelled, AI assistants delete it" from removing a test.
+   - **Playing safe:** when the heaviest position means *less work* (a later date, or cancelled) and no rep, official channel or document backs it, then **any earlier date disputes it, however weak**. The live test on 28 Nov found this: an unsourced "due tomorrow" (weight 1), then a first-hand "Dr Ade said… now Friday" (weight 4), first came out *settled Friday*. Now it's disputed, planning for tomorrow.
 2. **One position with real weight** → `settled` at that date.
 3. **Rival positions:**
    - If the heaviest outweighs the next by **3 or more**, it's `settled`. If it means less work (a later date, or cancelled), it also needs the rep, the official channel or a document behind it.
    - **The rep or the official channel speaking after everyone else** settles it as long as their side is heavier at all. This is "the rep confirms or corrects".
    - Otherwise it's `disputed`.
-4. While `disputed`, **the planning date is the earliest date with real weight.** Being early costs nothing.
+4. While `disputed`, **the planning date is the earliest date anyone gave.** Being early costs nothing, and being late costs marks.
 5. `cancelled` is reached only through rule 3, with the less-work condition. The deadline stays on the calendar, marked cancelled. Nothing is ever deleted.
 6. `undated`: there are claims, but none with a readable date. `past`: the planning date has gone by.
 

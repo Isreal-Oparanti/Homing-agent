@@ -127,9 +127,28 @@ def decide(claims: list[Evidence], now: datetime) -> Decision:
         return Decision("undated", None, None, (), weights, "No claim gives a date that can be read.")
 
     top = positions[0]
-    rivals = [p for p in positions[1:] if p.base_weight >= DISPUTE_MIN]
     dated = [p for p in positions if p.due_at is not None]
     earliest = min(dated, key=lambda p: p.due_at) if dated else None
+    # Less work than some other claim: cancelled, or later than any date anyone gave.
+    less_work = top.key == CANCELLED or (
+        earliest is not None and top.due_at is not None and top.due_at > earliest.due_at
+    )
+
+    def disputes(p: Position) -> bool:
+        if p.base_weight >= DISPUTE_MIN:
+            return True
+        # Playing safe: when the claim of less work has no rep, official channel or document
+        # behind it, any earlier date, however weakly backed, disputes it. A weak claim of
+        # less work still can't dispute a strong earlier date, and a weak "isn't it Thursday?"
+        # can't dispute the rep.
+        return (
+            less_work
+            and not top.backed
+            and p.due_at is not None
+            and (top.due_at is None or p.due_at < top.due_at)
+        )
+
+    rivals = [p for p in positions[1:] if disputes(p)]
 
     if not rivals:
         if top.key == CANCELLED:
@@ -148,9 +167,6 @@ def decide(claims: list[Evidence], now: datetime) -> Decision:
     else:
         second = rivals[0]
         margin = top.weight - second.weight
-        less_work = top.key == CANCELLED or (
-            earliest is not None and top.due_at is not None and top.due_at > earliest.due_at
-        )
         by_id = {c.claim_id: c for c in claims}
         newest_rival = max(by_id[i].sent_at for p in rivals for i in p.claim_ids)
         official_update = any(
@@ -175,9 +191,8 @@ def decide(claims: list[Evidence], now: datetime) -> Decision:
     if status == "settled":
         planning = settled
     else:
-        strong = [p for p in dated if p.base_weight >= DISPUTE_MIN]
-        pick = min(strong or dated, key=lambda p: p.due_at) if dated else None
-        planning = pick.due_at if pick else None
+        # The earliest date anyone gave: being early costs nothing, being late costs marks.
+        planning = earliest.due_at if earliest else None
         if status == "disputed" and planning is not None:
             reason += " Planning for the earliest believable date, since being early costs nothing."
 
