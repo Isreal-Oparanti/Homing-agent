@@ -45,6 +45,7 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `tools/calendar.py` | `calendar.ics`, rewritten whenever a deadline changes | built |
 | `tools/notify.py` | Messages to the student | planned |
 | `agent/sort.py` | Labels batches of 20 consecutive messages with the model | built |
+| `agent/setup.py` | Works out the courses, official group, rep and timetable; asks once | built |
 | `verify/` | Quote checks, date parsing, evidence rules, injection screen, policy guards | built |
 | `llm/gateway.py` | One model gateway: masking, cache, budget, retries, accounting | built |
 | `audit/` | Trace and kill switch (built); live view (planned) | partly built |

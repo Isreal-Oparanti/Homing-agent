@@ -58,9 +58,16 @@ Every tool call writes `tool_call` and `tool_result` trace events. Every refusal
 
 ## Setup
 
-1. Course codes counted by code across all channels. A course needs at least 5 messages. **(confirm)**
-2. Candidates for the official channel: a channel name containing "official" or "announcement", or one where three or fewer people write most of the posts. In Isreal's data that's the announcements group: one person wrote every deadline message there.
-3. Candidates for the rep: the person posting the most deadline and material messages in the official channel, or, if there isn't one, across all groups. The rep's posts count as official wherever they're posted. In Isreal's data, the announcements poster is also the top poster of deadline messages in the class group.
+`agent/setup.py`, run by `homing setup [--timetable IMG…] [--set KEY=VALUE] [--finish]`. **Code counts and decides. The model only reads the timetable screenshot.**
+
+1. **Courses:** the timetable's courses are sure. Other course codes mentioned at least 5 times in the last 120 days become the one question: "Are you taking any of these?"
+2. **The official channel:**
+   - a group whose name says official, announcement or notice;
+   - or one where three or fewer people post;
+   - or one where **one person writes 60% or more of at least 10 posts over the past year**.
+
+   It uses a year because announcements are rare: in a quiet 120 days, Isreal's announcements group had a single post. Over the year, one person wrote 75% of its 65 posts. In the chat groups, even the top three together wrote 24–48%.
+3. **The rep:** each post in the official channel over the year scores 3, and each useful message (deadline, change, class update, notes) in the last 120 days scores 1. The top scorer is the rep. It's **sure** if there's an official channel and they score at least twice the next person. In Isreal's data it's 154 against 11. The rep's posts count as official wherever they're posted.
 4. **When the official group can't be read** (chat privacy on), its news still arrives through the groups that allow it: the official channel above, the rep's posts, and relayed messages that say they come from it ("as posted on the official group", 50 such messages in Isreal's data). A relayed official message gets its own weight in the [evidence rules](05-verification.md#evidence-rules).
 5. The timetable comes from a screenshot of the student's own Classboard timetable (the model reads the image), or, if that fails, the student types it once. It's always shown to the student to confirm. Classboard is never scraped.
 5. One Telegram message: "Here's what I worked out… I need you to answer 2 things." Answers are stored in `profile`. Then the ask tool is switched off.

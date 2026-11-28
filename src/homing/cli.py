@@ -67,6 +67,16 @@ def main(argv: list[str] | None = None) -> int:
     add_command.add_argument("--course", default="", help="The course code, if the file name doesn't say")
     library_actions.add_parser("list", help="Show what's in the library, by course.")
 
+    setup_command = commands.add_parser(
+        "setup", help="Work out the courses, official group, rep and timetable from the stored chats."
+    )
+    setup_command.add_argument("--timetable", nargs="+", default=[], help="Timetable screenshot(s)")
+    setup_command.add_argument("--days", type=int, default=120, help="How far back to look")
+    setup_command.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                               help="Correct a guess: reps=NAME, courses=CSC 505,CSC 515, official_channels=GROUP")
+    setup_command.add_argument("--finish", action="store_true", help="Confirm and finish; Homing won't ask again")
+    setup_command.add_argument("--mask", action="store_true", help="Mask names in the output")
+
     deadlines_command = commands.add_parser("deadlines", help="List deadlines with their status and evidence.")
     deadlines_command.add_argument("--rebuild", action="store_true", help="Recompute every deadline from the checked labels")
     deadlines_command.add_argument("--evidence", action="store_true", help="Show each claim behind each deadline")
@@ -91,11 +101,88 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.command == "library":
         return _library(args.action, getattr(args, "files", []), course=getattr(args, "course", ""))
+    if args.command == "setup":
+        return _setup(args.timetable, days=args.days, sets=args.set, finish_now=args.finish, mask=args.mask)
     if args.command == "deadlines":
         return _deadlines(rebuild=args.rebuild, evidence=args.evidence, mask=args.mask)
     if args.command == "stop":
         return _stop(clear=args.clear)
     return 2
+
+
+def _setup(images: list[str], *, days: int, sets: list[str], finish_now: bool, mask: bool) -> int:
+    from datetime import UTC, datetime
+    from pathlib import Path
+    from zoneinfo import ZoneInfo
+
+    from homing.agent import setup as setup_mod
+    from homing.agent.deadlines import DeadlineBook
+    from homing.audit.trace import Trace, new_run_id
+    from homing.clock import RealClock
+    from homing.llm.gateway import Gateway, ModelError
+    from homing.privacy import Masker
+    from homing.store.repo import Store
+    from homing.tools.calendar import Calendar
+
+    settings = load_settings()
+    store = Store.open(settings.db_path)
+    run_id = new_run_id()
+    trace = Trace(settings.traces_dir / f"{run_id}.jsonl", run_id, RealClock())
+    store.start_run(run_id, datetime.now(UTC), trace.path)
+    try:
+        if setup_mod.setup_finished(store) and not sets:
+            print("Setup is already finished, so Homing won't ask again. Use --set to correct something.")
+        else:
+            since = setup_mod.default_since(store, days)
+            timetable = store.get_profile("timetable", [])
+            if images:
+                if not settings.model_api_key:
+                    print("Reading a timetable needs MODEL_API_KEY in .env.", file=sys.stderr)
+                    return 1
+                async def read() -> list[dict]:
+                    gateway = Gateway(base_url=settings.model_base_url, api_key=settings.model_api_key, store=store,
+                                      trace=trace, run_id=run_id, token_budget=settings.token_budget)
+                    try:
+                        return await setup_mod.read_timetable(gateway, settings.model_judge, [Path(p) for p in images])
+                    finally:
+                        await gateway.aclose()
+
+                try:
+                    timetable = asyncio.run(read())
+                except ModelError as error:
+                    print(f"Couldn't read the timetable: {error}", file=sys.stderr)
+            year = setup_mod.default_since(store, max(days, 365))
+            official = setup_mod.guess_official_channels(store, year)
+            guesses = [
+                setup_mod.Guess("timetable", timetable, sure=bool(timetable), why="from the screenshot"),
+                setup_mod.guess_courses(store, timetable, since),
+                official,
+                setup_mod.guess_reps(store, official.value, since, official_since=year),
+            ]
+            if not sets:
+                setup_mod.save(store, guesses)
+                trace.emit("setup", "worked out the profile", guesses={g.key: g.sure for g in guesses})
+            for item in sets:
+                key, _, value = item.partition("=")
+                key = key.strip()
+                values = [v.strip() for v in value.split(",") if v.strip()]
+                if key == "courses":
+                    values = [setup_mod.normalize_course(v) or v for v in values]
+                store.set_profile(key, values, sure=True)
+                trace.emit("setup", f"the student set {key}", key=key, count=len(values))
+            text, questions = setup_mod.summary(guesses, Masker() if mask else None)
+            print(text)
+        if finish_now:
+            setup_mod.finish(store, datetime.now(UTC))
+            trace.emit("setup", "setup finished; Homing won't ask the student again")
+            count = DeadlineBook(store, trace, RealClock(), Calendar(settings.calendar_path, settings.home, store),
+                                 ZoneInfo(settings.timezone)).rebuild()
+            print(f"\nSetup finished. Deadlines rebuilt from {count} claims with the rep and courses known.")
+        return 0
+    finally:
+        store.end_run(run_id, datetime.now(UTC), "finished", "setup")
+        trace.close()
+        store.close()
 
 
 def _deadlines(*, rebuild: bool, evidence: bool, mask: bool) -> int:
