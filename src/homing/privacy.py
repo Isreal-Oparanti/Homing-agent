@@ -47,6 +47,23 @@ def mask_numbers(text: str) -> str:
     return _LONG_NUMBER.sub("[number]", text)
 
 
+# Shapes of secrets that must never reach a trace, a log or an error message.
+_SECRETS = re.compile(
+    r"\bbot\d{6,12}:[A-Za-z0-9_-]{30,}"  # a Telegram bot token inside an API URL
+    r"|\b\d{6,12}:[A-Za-z0-9_-]{30,}\b"  # a bare Telegram bot token
+    r"|\bsk-[A-Za-z0-9_-]{16,}"  # OpenAI-style keys
+    r"|\bLLM_\d{6,}_[A-Za-z0-9_-]{8,}"  # Meta API keys
+    r"|\bgh[pousr]_[A-Za-z0-9]{20,}"  # GitHub tokens
+    r"|\bAKIA[0-9A-Z]{16}\b"  # AWS keys
+    r"|(?i:bearer)\s+[A-Za-z0-9._~+/=-]{16,}"  # Authorization headers
+)
+
+
+def redact_secrets(text: str) -> str:
+    """Replace anything shaped like a key or token with [redacted]."""
+    return _SECRETS.sub("[redacted]", text)
+
+
 class Pseudonymizer:
     """Gives each name a stable stand-in: the first name seen is 'Person 01'."""
 

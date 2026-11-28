@@ -6,11 +6,14 @@ Everything sent is stored in `deliveries` and traced.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import tzinfo
+
+import httpx
 
 from homing.audit.trace import Trace
 from homing.clock import Clock
-from homing.sources.telegram import TelegramClient
+from homing.sources.telegram import TelegramClient, TelegramError
 from homing.store.repo import Store
 from homing.verify.policy import GuardBlocked, require_recipient, require_under_cap
 
@@ -55,7 +58,18 @@ class Notifier:
         except GuardBlocked as blocked:
             self._emit("guard_blocked", blocked.reason, kind=kind)
             return False
-        sent = await self.client.send_message(target, text)
+        sent = None
+        for attempt in (1, 2):
+            try:
+                sent = await self.client.send_message(target, text)
+                break
+            except (TelegramError, httpx.HTTPError) as error:
+                # A Telegram hiccup must not stop the agent: retry once, then record and move on.
+                self._emit("delivery_failed", f"{kind} not delivered: {type(error).__name__}", kind=kind, attempt=attempt)
+                if attempt == 1:
+                    await asyncio.sleep(2)
+        if sent is None:
+            return False
         self.store.add_delivery(
             kind=kind,
             sent_at=self.clock.now(),

@@ -123,8 +123,14 @@ async def run_live(
                 path = await client.download(attachment.location.split(":", 1)[1], target)
                 course = course_from_name(f"{name} {message.text}")
                 library.file(path, display_name=name, course=course, message_id=message.id)
-            except (TelegramError, httpx.HTTPError, GuardBlocked) as error:
+            except (TelegramError, httpx.HTTPError, GuardBlocked, OSError) as error:
                 trace.emit("file_failed", str(error), message_id=message.id, name=name)
+            finally:
+                # The library keeps its own copy; the downloaded one is only a staging file.
+                if target.exists():
+                    target.unlink()
+                if target.parent.exists() and not any(target.parent.iterdir()):
+                    target.parent.rmdir()
 
     async def poll() -> None:
         offset = store.get_profile("telegram_offset")

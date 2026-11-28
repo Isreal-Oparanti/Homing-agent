@@ -34,8 +34,15 @@ class TelegramClient:
         await self._files.aclose()
 
     async def _call(self, method: str, **params: Any) -> Any:
-        response = await self._api.post(f"/{method}", json=params)
-        payload = response.json()
+        # Errors never carry the request URL: it contains the bot token.
+        try:
+            response = await self._api.post(f"/{method}", json=params)
+        except httpx.HTTPError as error:
+            raise TelegramError(f"{method}: {type(error).__name__}") from None
+        try:
+            payload = response.json()
+        except ValueError:
+            raise TelegramError(f"{method}: HTTP {response.status_code}, not JSON") from None
         if not payload.get("ok"):
             raise TelegramError(f"{method}: {payload.get('description', response.status_code)}")
         return payload["result"]
@@ -57,8 +64,12 @@ class TelegramClient:
         size = info.get("file_size") or 0
         if size > BOT_API_FILE_LIMIT:
             raise TelegramError(f"file is {size // (1024 * 1024)} MB, over the Bot API's 20 MB limit")
-        response = await self._files.get(f"/{info['file_path']}")
-        response.raise_for_status()
+        try:
+            response = await self._files.get(f"/{info['file_path']}")
+        except httpx.HTTPError as error:
+            raise TelegramError(f"download: {type(error).__name__}") from None
+        if response.status_code != 200:
+            raise TelegramError(f"download: HTTP {response.status_code}")
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(response.content[: BOT_API_FILE_LIMIT + 1])
         return destination

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from homing.clock import Clock
+from homing.privacy import redact_secrets
 from homing.store.repo import iso
 
 
@@ -44,7 +45,9 @@ class Trace:
             "summary": summary,
             "detail": detail,
         }
-        self._file.write(json.dumps(event, ensure_ascii=False, default=str) + "\n")
+        # Defence in depth: nothing shaped like a key or token is ever written to a trace,
+        # whatever an error message or a message happened to contain.
+        self._file.write(redact_secrets(json.dumps(event, ensure_ascii=False, default=str)) + "\n")
         self._file.flush()
         return event
 

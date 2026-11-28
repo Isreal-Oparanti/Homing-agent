@@ -34,6 +34,9 @@ from homing.verify.injection import screen
 from homing.verify.labels import check_sorting
 
 
+MAX_BATCH_ATTEMPTS = 3  # each attempt is itself up to 4 tries inside the gateway
+
+
 @dataclass(frozen=True)
 class RunResult:
     run_id: str
@@ -77,6 +80,7 @@ class Pipeline:
         self.book = book
         self.on_change = on_change
         self.preflags: dict[str, list[str]] = {}  # how each drop-folder file was read
+        self._failed: list[tuple[str, list[Message], int]] = []  # batches to retry
         self._batch_since: dict[str, float] = {}
         self.decisions = 0
         self.masker = Masker()
@@ -132,20 +136,33 @@ class Pipeline:
             if len(batch) >= BATCH_SIZE:
                 await self.flush(message.channel)
 
-    async def flush_idle(self, idle_s: float = 10.0, every_s: float = 1.0) -> None:
-        """Live runs: a group that goes quiet doesn't wait for 20 messages to be sorted."""
+    async def flush_idle(self, idle_s: float = 10.0, every_s: float = 1.0, retry_s: float = 60.0) -> None:
+        """Live runs: a group that goes quiet doesn't wait for 20 messages to be sorted,
+        and batches the model failed on are retried every retry_s seconds."""
+        last_retry = time.monotonic()
         while True:
             await asyncio.sleep(every_s)
             now = time.monotonic()
             for channel, since in list(self._batch_since.items()):
                 if self.batches.get(channel) and now - since >= idle_s:
                     await self.flush(channel)
+            if self._failed and now - last_retry >= retry_s:
+                last_retry = now
+                await self.retry_failed()
+
+    async def retry_failed(self) -> None:
+        failed, self._failed = self._failed, []
+        for channel, batch, attempts in failed:
+            await self._sort(channel, batch, attempts + 1)
 
     async def flush(self, channel: str) -> None:
         batch, self.batches[channel] = self.batches[channel], []
         self._batch_since.pop(channel, None)
-        if not batch or self.gateway is None:
-            return
+        if batch and self.gateway is not None:
+            await self._sort(channel, batch, 1)
+
+    async def _sort(self, channel: str, batch: list[Message], attempts: int) -> None:
+        assert self.gateway is not None
         try:
             sortings, _ = await sort_batch(
                 self.gateway, batch, model=self.sort_model, tz=self.tz, masker=self.masker
@@ -153,8 +170,19 @@ class Pipeline:
         except BudgetExceeded:
             raise
         except ModelError as error:
-            # One bad batch doesn't stop the run. Its messages stay unsorted and can be retried.
-            self.trace.emit("sort_failed", str(error), channel=channel, messages=[m.id for m in batch])
+            # One bad batch doesn't stop the run, and isn't lost: it's retried later,
+            # up to MAX_BATCH_ATTEMPTS times, then left unsorted and logged.
+            retry = attempts < MAX_BATCH_ATTEMPTS
+            if retry:
+                self._failed.append((channel, batch, attempts))
+            self.trace.emit(
+                "sort_failed",
+                str(error)[:300],
+                channel=channel,
+                messages=[m.id for m in batch],
+                attempts=attempts,
+                will_retry=retry,
+            )
             return
 
         for message, sorting in zip(batch, sortings):
@@ -209,6 +237,9 @@ class Pipeline:
             await self.handle_message(message)
         for channel in list(self.batches):
             await self.flush(channel)
+        # End of a replay: give failed batches their remaining tries now.
+        while self._failed:
+            await self.retry_failed()
 
 
 async def run_replay(
@@ -291,7 +322,7 @@ async def run_replay(
     stopper = asyncio.create_task(wait_for_stop(settings.stop_file), name="kill-switch")
     extra = []
     if notifier is not None and speed > 0:
-        extra.append(asyncio.create_task(run_briefs(store, clock, tz, notifier, trace), name="briefs"))
+        extra.append(asyncio.create_task(run_briefs(store, clock, tz, notifier, trace, persist=False), name="briefs"))
 
     status, reason = "finished", "replay complete"
     try:

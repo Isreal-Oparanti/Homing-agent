@@ -24,6 +24,7 @@ from homing.records import Attachment, AttachmentKind, Message
 
 SOURCE = "drop-folder"
 MAX_TEXT = 6000
+MAX_FILE_BYTES = 20 * 1024 * 1024  # bigger files are noted, not read
 TEXT_SUFFIXES = {".txt", ".md", ".csv", ".json", ".vtt", ".srt", ".log"}
 SUPPORTED = TEXT_SUFFIXES | {".eml", ".html", ".htm", ".pdf"}
 
@@ -106,6 +107,7 @@ def _email(data: bytes) -> tuple[str, str | None, datetime | None, list[str]]:
     except (TypeError, ValueError):
         flags.append("broken_date_header")
     parts, hidden = [f"Subject: {message.get('Subject', '')}"], []
+    html_visible: list[str] = []
     for part in message.walk():
         kind = part.get_content_type()
         if part.is_multipart() or part.get_content_disposition() == "attachment":
@@ -119,12 +121,16 @@ def _email(data: bytes) -> tuple[str, str | None, datetime | None, list[str]]:
             continue
         if kind == "text/plain":
             parts.append(content)
-        elif kind == "text/html" and len(parts) == 1:
+        elif kind == "text/html":
+            # Always check the HTML part for hidden text, even when the plain-text part is
+            # what gets read: an attack can hide in the part a person never looks at.
             visible, hidden_parts = read_html(content)
-            parts.append(visible)
+            html_visible.append(visible)
             hidden += hidden_parts
         elif kind == "text/calendar":
             parts.append(content)
+    if len(parts) == 1 and html_visible:  # no plain-text part: read the visible HTML
+        parts += html_visible
     if hidden:
         flags.append("hidden_text")
     return "\n".join(parts), sender, sent_at, flags + ([f"hidden:{h[:200]}" for h in hidden] if hidden else [])
@@ -135,6 +141,12 @@ def read_file(path: Path, *, received_at: datetime, channel: str | None = None) 
     suffix = path.suffix.lower()
     if suffix not in SUPPORTED:
         return None
+    if path.stat().st_size > MAX_FILE_BYTES:
+        note = Message(
+            f"drop:big:{path.name}", SOURCE, channel or path.parent.name, "file", received_at,
+            f"[file: {path.name}]\n[not read: over {MAX_FILE_BYTES // (1024 * 1024)} MB]",
+        )
+        return note, ["too_large"]
     data = path.read_bytes()
     flags: list[str] = []
     sender: str | None = "file"

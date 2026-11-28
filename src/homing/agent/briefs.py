@@ -128,9 +128,15 @@ def compose(slot: Slot, store: Store, now: datetime, tz: tzinfo) -> str:
     return before_class(store, slot.lesson or {}, now, tz)
 
 
-async def run_briefs(store: Store, clock: Clock, tz: tzinfo, notifier, trace: Trace | None) -> None:
-    """Send each brief at its time on the agent's clock. Runs until cancelled."""
-    sent: set[str] = set(store.get_profile("briefs_sent", []))
+async def run_briefs(
+    store: Store, clock: Clock, tz: tzinfo, notifier, trace: Trace | None, *, persist: bool = True
+) -> None:
+    """Send each brief at its time on the agent's clock. Runs until cancelled.
+
+    persist=False (replays) keeps the record of sent briefs in memory only, so a replay's
+    simulated week can never mark the student's real briefs as already sent.
+    """
+    sent: set[str] = set(store.get_profile("briefs_sent", [])) if persist else set()
     while True:
         now = clock.now()
         slots = [s for s in upcoming(now, store.get_profile("timetable", []), tz) if s.key not in sent]
@@ -141,7 +147,8 @@ async def run_briefs(store: Store, clock: Clock, tz: tzinfo, notifier, trace: Tr
         await clock.sleep_until(slot.when)
         late = clock.now() - slot.when
         sent.add(slot.key)
-        store.set_profile("briefs_sent", sorted(sent)[-200:], sure=True)
+        if persist:
+            store.set_profile("briefs_sent", sorted(sent)[-200:], sure=True)
         if late > SKIP_IF_LATER_THAN:
             if trace is not None:
                 trace.emit("brief_skipped", f"{slot.kind} brief missed by {late}", key=slot.key)
