@@ -19,6 +19,8 @@ It prints one message: what it found, then numbered questions about only what it
 
 So the one question is: "Are you taking any of these?" 100 tests pass.
 
+**Answered and finished (28 Nov):** Isreal said "None of them, those are last session's courses". `homing setup --set courses_maybe= --finish` cleared them, locked setup, and rebuilt the deadlines. The rep's claims now weigh 3 as official. Only 1 of the 27 claims in the last 45 days was the rep's, because the rep mostly posts in the announcements group, which was quiet.
+
 ---
 
 ## Part 1: Count first, ask only about what's unclear

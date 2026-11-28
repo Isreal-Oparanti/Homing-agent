@@ -27,7 +27,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 | S3 | Verify: quotes, dates, injection, policy | Sat 28 | 3 | P0 | **done** ([step 5](steps/05-checks.md)) |
 | S4 | Library | Sat 28 | 1.5 | P0 | **done** ([step 6](steps/06-library.md)) |
 | S5 | Deadlines, evidence rules, calendar | Sat 28 | 3 | P0 | **done** ([step 7](steps/07-deadlines.md)) · **CP1 met Sat 10:00** |
-| S6 | Setup (plug and play) | Sun 29 | 3 | P0 | **built Sat 28** ([step 8](steps/08-setup.md)); waiting on Isreal's one answer |
+| S6 | Setup (plug and play) | Sun 29 | 3 | P0 | **done Sat 28** ([step 8](steps/08-setup.md)); Isreal answered the one question |
 | S7 | Telegram live, alerts, kill switch | Sun 29 | 4 | P0 | |
 | S8 | Briefs and the fast clock | Sun 29 | 2.5 | P0 | |
 | S9 | Drop folder + Trap Pack | Sun 29 | 3 | P0 | |
