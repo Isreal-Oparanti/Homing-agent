@@ -63,14 +63,22 @@ def test_friday_brief(tmp_path):
 
 
 def test_briefs_go_out_in_order_on_a_fast_clock(tmp_path):
+    """Deterministic: speed 0 jumps straight to each brief, and the test stops after two."""
     store = seeded(tmp_path)
-    clock = FastClock(SUNDAY_NIGHT, speed=36_000)  # ten simulated hours a second
+    clock = FastClock(SUNDAY_NIGHT, speed=0)
     shown = []
-    notifier = ConsoleNotifier(store, None, clock, LAGOS, out=shown.append)
 
     async def go():
-        task = asyncio.create_task(run_briefs(store, clock, LAGOS, notifier, None))
-        await asyncio.sleep(1.4)  # about 14 simulated hours: to Monday noon
+        two = asyncio.Event()
+
+        def out(text):
+            shown.append(text)
+            if len(shown) == 2:
+                two.set()
+
+        notifier = ConsoleNotifier(store, None, clock, LAGOS, out=out)
+        task = asyncio.create_task(run_briefs(store, clock, LAGOS, notifier, None, persist=False))
+        await asyncio.wait_for(two.wait(), timeout=5)
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
 

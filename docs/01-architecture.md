@@ -65,9 +65,12 @@ flowchart LR
 | Command | Does |
 |---|---|
 | `homing stats PATH…` | Counts messages, documents and course codes in exports. Prints no names or text. **Built.** |
-| `homing setup --from PATH…` | Reads history and works out the courses, official group, rep and timetable, then asks the student once. |
-| `homing run` | The live agent: Telegram, the drop folder, the scheduler. |
-| `homing replay PATH… [--speed N]` | Feeds exports or the made-up class through the same pipeline, in time order. `--speed 0` (the default) runs as fast as possible; `--speed 600` runs ten simulated minutes a second. Quiet gaps over `--max-gap-hours` (12) are skipped. With `--mock` (S11), the model answers come from a recording, so no key is needed. **Built (storing only).** |
+| `homing setup [--timetable IMG…] [--set K=V] [--finish]` | Works out the courses, official group, rep and timetable from the stored chats, and asks the student once about only the unsure items. `--finish` locks it. **Built.** |
+| `homing replay PATH… [--speed N] [--sort-days N] [--notify console\|telegram] [--linger-hours N]` | Feeds exports through the same pipeline, in time order. `--speed 0` (the default) runs as fast as possible. `--sort-days` sorts recent messages with the model. `--notify` sends alerts, and with `--speed` above 0 also briefs, on the replay's clock. With `--mock` (S11), model answers come from a recording, so no key is needed. **Built.** |
+| `homing drop FOLDER [--home DIR]` | Runs emails, web pages, PDFs, notes, data files and transcripts through the pipeline, then reports per file and checks for leaked canaries. **Built.** |
+| `homing run` | The live agent: Telegram groups, alerts, briefs on the clock, `/start`, `/status`, `/brief`, `/stop`. **Built.** |
+| `homing deadlines [--evidence] [--rebuild] [--mask]` | Lists deadlines with a plain explanation. `--rebuild` recomputes them from the checked labels. **Built.** |
+| `homing library add FILE… / list` | Files study materials under their course, or lists the library. **Built.** |
 | `homing watch` | The live view: follows the current trace in a second terminal. |
 | `homing stop [--clear]` | The kill switch. `--clear` lets runs start again. **Built.** |
 

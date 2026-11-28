@@ -133,6 +133,17 @@ class Store:
             ),
         )
 
+    def message_outcome(self, message_id: str) -> sqlite3.Row | None:
+        """What happened to one message: its label, whether code accepted it, and its flags."""
+        return self._conn.execute(
+            "SELECT s.kind, s.verified, s.dropped_reason, m.flags FROM messages m "
+            "LEFT JOIN sortings s ON s.message_id = m.id WHERE m.id = ?",
+            (message_id,),
+        ).fetchone()
+
+    def delivery_texts(self) -> list[str]:
+        return [row[0] for row in self._conn.execute("SELECT text FROM deliveries")]
+
     def is_sorted(self, message_id: str) -> bool:
         return (
             self._conn.execute("SELECT 1 FROM sortings WHERE message_id = ?", (message_id,)).fetchone()

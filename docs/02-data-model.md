@@ -19,15 +19,20 @@ Times are stored in UTC as ISO 8601 text. The original words are always kept bes
 |---|---|---|
 | `messages` | `id` PK, `source`, `channel`, `sender`, `sent_at`, `text`, `attachments` (JSON), `flags` (JSON), `seen_at` | Insert-or-ignore on `id`, so a replay never duplicates. |
 | `sortings` | `message_id` PK, `kind`, `course`, `quote`, `fields` (JSON), `model`, `verified`, `dropped_reason` | One row per message. A dropped sorting stays, with its reason. |
-| `profile` | `key` PK, `value` (JSON), `sure` (bool), `asked_at`, `answered_at` | Courses, official channel, rep, timetable, time zone. |
-| `materials` | `id`, `course`, `sha256`, `display_name`, `path`, `first_message_id`, `replaces_id`, `times_posted` | Unique on `sha256`. A repeat post adds to `times_posted`. |
+| `profile` | `key` PK, `value` (JSON), `sure` (bool), `asked_at`, `answered_at` | Keys: `courses`, `courses_maybe`, `official_channels`, `reps`, `timetable`, `setup_finished`, `setup_finished_at`, `telegram_offset`, `briefs_sent`. `reps` holds display names as each source shows them: a rep on Telegram needs their Telegram name added with `homing setup --set reps=…`. |
+| `materials` | `id`, `course`, `sha256`, `display_name`, `path`, `first_message_id`, `replaces_id`, `times_posted`, `added_at` | Unique on `sha256`. A repeat post adds to `times_posted`. `added_at` is the agent's clock, so a replayed file arrives at its replayed time (migration 2). |
 | `deadlines` | `id`, `course`, `item`, `status`, `planning_due_at`, `settled_due_at`, `updated_at` | Never deleted. `cancelled` is a status, set only by the evidence rules. |
 | `claims` | `id`, `deadline_id`, `message_id`, `due_text`, `due_at`, `basis`, `direction`, `quote`, `weight` | Every claim stays, so the evidence can be shown and replayed. |
 | `details` | `id`, `course`, `message_id`, `quote`, `summary` | Useful facts, with who said them. |
-| `deliveries` | `id`, `kind` (`alert` or a brief kind), `sent_at`, `text`, `telegram_message_id`, `run_id` | Everything sent to the student. |
+| `deliveries` | `id`, `kind` (`alert`, `morning`, `before_class`, `friday`, `brief`, `reply`), `sent_at`, `text`, `telegram_message_id`, `run_id` | Everything sent to the student, on Telegram or, for judges, in the terminal. |
 | `model_calls` | `id`, `run_id`, `purpose`, `model`, `prompt_tokens`, `completion_tokens`, `reasoning_tokens`, `ms`, `cache_hit`, `cache_key` | Cost and speed, per call. |
 | `model_cache` | `cache_key` PK, `response` (JSON) | Same prompt, same answer, no new call. Mock mode reads only from here. |
 | `runs` | `id`, `started_at`, `ended_at`, `status`, `trace_path` | |
+
+**Migrations** (`store/db.py`, tracked by SQLite's `user_version`):
+1. All the tables.
+2. `materials.added_at`.
+3. Indexes on `claims` (deadline and message), `deadlines` (course and item), `deliveries` (kind and time) and `materials` (course).
 
 ## Trace events
 
@@ -50,7 +55,13 @@ Each line of `traces/<run-id>.jsonl` is one event (`audit/trace.py`, **built**):
 | `sorting` | A sorting is accepted or dropped, with the reason. |
 | `decision` | A deadline's status changes, with the claims behind it. |
 | `tool_call` · `tool_result` | A tool is asked to act, and what happened. |
-| `guard_blocked` | A tool refused an action (wrong recipient, path outside the library, a delete). |
-| `delivery` | An alert or brief is sent. |
+| `guard_blocked` | A tool refused an action (wrong recipient, path outside the library, the alert cap). |
+| `delivery` · `delivery_failed` | An alert, brief or reply is sent, or failed to send (retried once, then the run carries on). |
+| `sort_failed` | The model failed on a batch. The batch is retried later, up to 3 times. |
+| `brief_skipped` | A brief more than an hour late (the clock jumped) is skipped, not sent late. |
+| `student_command` | `/start`, `/status`, `/brief` or `/stop` from the student. |
+| `claim_unmatched` · `file_failed` · `source_error` | A claim with no course or kind of work; a file that couldn't be filed; a Telegram error. |
+
+Every trace line passes through `privacy.redact_secrets` before it's written, so anything shaped like a key or token (a Telegram bot token, `sk-…`, a Meta `LLM_…` key, a bearer header) becomes `[redacted]`.
 
 Real traces hold classmates' words, so they stay in `.homing/traces/`. Only traces from the made-up class are copied to the committed `traces/` folder.

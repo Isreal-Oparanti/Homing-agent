@@ -9,7 +9,8 @@ homing-agent/
   pyproject.toml · uv.lock           # uv-managed, exact versions in the lock
   docs/                              # this folder
   src/homing/
-    cli.py                           # homing stats | setup | run | replay | watch | stop
+    cli.py                           # argument parsing only; calls commands/
+    commands/     inputs.py (stats, replay, drop) · agent.py (run, setup, deadlines, library, stop)
     config.py                        # .env → Settings
     records.py                       # Message, Attachment (built)
     privacy.py                       # masking (built)

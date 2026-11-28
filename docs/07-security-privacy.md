@@ -24,6 +24,8 @@ Homing reads other people's words: classmates who never signed up for it. That s
 - Keys live only in `.env`, which git ignores. `.env.example` names every key, with no values.
 - Before every commit, the staged diff is scanned for key-shaped strings (`LLM_…`, `sk-…`, GitHub and AWS tokens, filled `MODEL_API_KEY=` or `TELEGRAM_BOT_TOKEN=` lines). A committed secret disqualifies the entry.
 - Keys are never printed in logs, traces or errors.
+  - Every trace line is redacted for key- and token-shaped strings (`privacy.redact_secrets`).
+  - The Telegram client never puts its request URL, which contains the bot token, in an error. A review on 28 Nov found that a failed file download would have done exactly that.
 
 ## Files
 

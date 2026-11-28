@@ -164,9 +164,10 @@ class Gateway:
         started = time.perf_counter()
         try:
             data, attempts = await self._post_with_retries(body, schema, usage)
-        except ModelError:
+        except ModelError as error:
             ms = int((time.perf_counter() - started) * 1000)
-            self._account(purpose, model, key, usage, ms=ms, attempts=self._max_attempts, cache_hit=False, failed=True)
+            attempts = getattr(error, "attempts", self._max_attempts)
+            self._account(purpose, model, key, usage, ms=ms, attempts=attempts, cache_hit=False, failed=True)
             raise
         ms = int((time.perf_counter() - started) * 1000)
         self._store.cache_put(key, data, datetime.now(UTC))
@@ -202,7 +203,9 @@ class Gateway:
                 await self._backoff(attempt)
                 continue
             if response.status_code != 200:
-                raise ModelError(f"HTTP {response.status_code}: {response.text[:200]}")
+                error = ModelError(f"HTTP {response.status_code}: {response.text[:200]}")
+                error.attempts = attempt  # type: ignore[attr-defined]
+                raise error
 
             payload = response.json()
             usage.add(payload.get("usage") or {})
@@ -221,7 +224,9 @@ class Gateway:
             if not problems:
                 return data, attempt
             if asked_again:
-                raise ModelError(f"Answer didn't match the schema: {'; '.join(problems[:3])}")
+                error = ModelError(f"Answer didn't match the schema: {'; '.join(problems[:3])}")
+                error.attempts = attempt  # type: ignore[attr-defined]
+                raise error
             asked_again = True
             last_problem = problems[0]
             messages = messages + [

@@ -132,7 +132,15 @@ _V2 = """
 ALTER TABLE materials ADD COLUMN added_at TEXT;
 """
 
-MIGRATIONS: list[str] = [_V1, _V2]
+_V3 = """
+CREATE INDEX IF NOT EXISTS claims_by_deadline ON claims (deadline_id);
+CREATE INDEX IF NOT EXISTS claims_by_message ON claims (message_id);
+CREATE INDEX IF NOT EXISTS deadlines_by_work ON deadlines (course, item);
+CREATE INDEX IF NOT EXISTS deliveries_by_kind ON deliveries (kind, sent_at);
+CREATE INDEX IF NOT EXISTS materials_by_course ON materials (course);
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2, _V3]
 
 
 def connect(path: Path) -> sqlite3.Connection:

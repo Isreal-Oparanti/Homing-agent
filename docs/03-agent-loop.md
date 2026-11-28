@@ -44,6 +44,10 @@ An alert goes out at once only when:
 
 Everything else waits for the next brief. Code caps alerts at 5 a day. **(confirm)**
 
+**When something fails** (review, 28 Nov):
+- **A send that fails** is retried once, then traced as `delivery_failed`, and the run carries on.
+- **A batch the model fails on** is kept and retried: every minute in a live run, at the end of a replay, up to 3 times, before its messages are left unsorted and logged.
+
 ## Tools and their limits
 
 | Tool | Can | Refuses (in code) |
