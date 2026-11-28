@@ -74,7 +74,7 @@ def load_settings(
         home=Path(get("HOMING_HOME", ".homing")),
         model_base_url=get("MODEL_BASE_URL", "https://api.meta.ai/v1"),
         model_api_key=get("MODEL_API_KEY"),
-        model_sort=get("MODEL_SORT", "muse-ember-1.0"),
+        model_sort=get("MODEL_SORT", "muse-spark-1.3"),  # eval E1: Ember missed 3 of 14 deadlines
         model_judge=get("MODEL_JUDGE", "muse-spark-1.3"),
         token_budget=int(budget) if budget.isdigit() else DEFAULT_TOKEN_BUDGET,
         timezone=get("HOMING_TIMEZONE", "Africa/Lagos"),

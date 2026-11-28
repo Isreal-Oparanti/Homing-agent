@@ -40,6 +40,14 @@ def _fresh_home(home: Path) -> str | None:
     return None
 
 
+def _meta(recording: Path) -> dict:
+    """The models and time zone the recording was made with (its first line)."""
+    for line in recording.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            return json.loads(line).get("meta", {})
+    return {}
+
+
 def _groups(folder: Path) -> list[str]:
     return [str(p) for p in sorted(folder.iterdir()) if p.is_dir()]
 
@@ -59,6 +67,12 @@ def demo(*, class_dir: str, home: str, mock: bool, record: bool, speed: float, n
     if mock and not recording.exists():
         print(f"--mock needs {recording}; make it once with --record (needs MODEL_API_KEY).", file=sys.stderr)
         return 1
+    if mock:
+        # A recorded answer only matches the same model and time zone, whatever this machine's .env says.
+        meta = _meta(recording)
+        settings = replace(settings, model_sort=meta.get("model_sort", settings.model_sort),
+                           model_judge=meta.get("model_judge", settings.model_judge),
+                           timezone=meta.get("timezone", settings.timezone))
     if not mock and not settings.model_api_key:
         print("The demo needs a model: set MODEL_API_KEY in .env, or run with --mock (no key, no cost).",
               file=sys.stderr)
@@ -79,8 +93,9 @@ def demo(*, class_dir: str, home: str, mock: bool, record: bool, speed: float, n
         for line in recording.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 entry = json.loads(line)
-                store.cache_put(entry["key"], entry["response"], datetime.now(UTC))
-                loaded += 1
+                if "key" in entry:
+                    store.cache_put(entry["key"], entry["response"], datetime.now(UTC))
+                    loaded += 1
         print(f"Mock mode: {loaded} recorded model answers loaded. No key, no cost.")
     store.close()
 
@@ -129,9 +144,12 @@ def demo(*, class_dir: str, home: str, mock: bool, record: bool, speed: float, n
             print(f"Case {case['id']}: {case['status']}, {case['runs']} run(s), {case['tokens']:,} tokens"
                   + (f"\n  kit: {case['kit_path']}" if case["kit_path"] else ""))
         if record:
+            meta = {"meta": {"model_sort": settings.model_sort, "model_judge": settings.model_judge,
+                             "timezone": settings.timezone}}
             entries = [{"key": row["cache_key"], "response": json.loads(row["response"])}
                        for row in store._conn.execute("SELECT cache_key, response FROM model_cache ORDER BY created_at")]
-            recording.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries), encoding="utf-8")
+            recording.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in [meta, *entries]),
+                                 encoding="utf-8")
             print(f"\nRecorded {len(entries)} model answers to {recording} for --mock.")
         print(f"\nNext: homing --home {home} case show 1 --kit   (the case file and the kit)")
         print(f"      homing watch {runs[0].trace_path}   (every step of week 1, as it happened)")
