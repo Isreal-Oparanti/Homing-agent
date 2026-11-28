@@ -47,13 +47,13 @@ def test_morning_brief(tmp_path):
     assert text.startswith("☀️ <b>Morning! Here's your Monday, 30 Nov</b>")
     assert "• <b>10am</b> CSC 505 · HSLT B" in text
     assert "• <b>Tue 1 Dec, 10am (tomorrow)</b> · CSC 505 Assignment 1 ⚠️ <i>not settled: plan for this</i>" in text
-    assert "• CSC505 Week 6.pdf (CSC 505)" in text
+    assert "• <b>CSC505 Week 6.pdf</b> (CSC 505)" in text
 
 
 def test_before_class_brief(tmp_path):
     text = before_class(seeded(tmp_path), TIMETABLE[0], MONDAY_MORNING.replace(hour=9), LAGOS)
     assert text.startswith("⏰ <b>CSC 505 in an hour</b>\n10am–12pm · HSLT B")
-    assert "Assignment 1" in text and "<b>Latest notes:</b> CSC505 Week 6.pdf" in text
+    assert "Assignment 1" in text and "📎 <b>Latest notes</b>\n• <b>CSC505 Week 6.pdf</b> (CSC 505)" in text
 
 
 def test_friday_brief(tmp_path):

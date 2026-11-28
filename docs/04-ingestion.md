@@ -59,3 +59,17 @@ It accepts a `.txt`, a `.zip`, or an unzipped folder, from Android or iPhone.
 | `.txt` / `.vtt` / `.srt` | A transcript. Speaker lines are kept. |
 
 Every input here is untrusted. That's where the Trap Pack's hostile inputs land, so the screen and the guards apply in full.
+
+## Reading study files (Layer 1, built)
+
+Every file the library files is also read for its text, page by page (`reading/pages.py`). This is what lets Homing check a file against what you hold, take notes on it, and search inside it. The full story is in [step 15](steps/15-reading.md).
+
+| File | Read as | Notes |
+|---|---|---|
+| `.pdf` | pages | pypdf, up to 300 pages. A PDF with no text (a scan) is `no_text`; a password-protected one is `unreadable`. |
+| `.pptx` · `.ppsx` | slides | In the deck's own order (from `presentation.xml`), with speaker notes added to each slide. |
+| `.docx` | pages, or parts | Pages where Word recorded its page breaks; otherwise parts of about 3,000 characters. Deleted words and field codes are left out. |
+| `.txt` · `.md` | parts | About 3,000 characters each, cut at line ends. |
+| photos, `.doc`, `.ppt`, spreadsheets, `.odt`, `.rtf`, `.epub` | not read | Filed, with the reason in plain words ("old Word format; save it as .docx"). |
+
+Guards: files over 25 MB are filed but not read. An Office file that unpacks to over 200 MB, or has a part packed over 200 times smaller than it is, is refused as a likely zip bomb. XML with a DOCTYPE or an entity is refused. Every page is screened ([05](05-verification.md#screening-for-injection-verifyinjectionpy)), and flagged pages are never sent to the model.

@@ -91,9 +91,14 @@ class Masker:
 
     Limits: a single first name on its own ("Thank you Kemi") isn't masked, and a
     lecturer's name after Dr or Prof is kept on purpose, because who said it is evidence.
+
+    With name_runs=False (course files), only matric and long numbers are masked: a
+    handout's headings ("Process Scheduling", "Round Robin") are capitalised terms, not
+    people, and masking them would leave the model nothing to take notes on.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, name_runs: bool = True) -> None:
+        self._name_runs = name_runs
         self._aliases = Pseudonymizer()
         self._alias_of: dict[str, str] = {}
         self._token_of: dict[tuple[str, str], str] = {}
@@ -128,7 +133,7 @@ class Masker:
         masked = _MATRIC.sub(lambda m: self._token("id", m.group(0)), masked)
         masked = _LONG_NUMBER.sub(lambda m: self._token("number", m.group(0)), masked)
         # 3. Name-like runs of capitalised words.
-        return _CAPITALISED_RUN.sub(self._mask_run, masked)
+        return _CAPITALISED_RUN.sub(self._mask_run, masked) if self._name_runs else masked
 
     def _mask_run(self, match: re.Match[str]) -> str:
         """Replace each stretch of two or more name-like words, by position, so spacing survives."""

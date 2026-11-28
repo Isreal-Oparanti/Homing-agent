@@ -42,4 +42,4 @@ The older version is never deleted. It stays in the folder and is marked as repl
 
 **Still to do:**
 - When the bot sees a file posted in a Telegram group (S7), the course comes from the sorter's label for that message, so files like the appendix get the course they were posted with.
-- Reading inside a PDF to say *what* changed between versions is an extra for later.
+- ~~Reading inside a PDF to say *what* changed between versions.~~ Done in [step 15](15-reading.md): every file is now read, compared by its words, and filed with checked notes.

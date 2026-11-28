@@ -6,12 +6,14 @@ Returns the original words from the message, never the model's version of them.
 from __future__ import annotations
 
 import re
+import unicodedata
 from difflib import SequenceMatcher
 
 from homing.records import Message
 
 FUZZY_MIN_LENGTH = 12
 FUZZY_MIN_SCORE = 0.92
+FUZZY_MAX_SOURCE = 6000  # the near-match search is slow on long pages, and exact matches cover them
 _QUOTE_MARKS = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', " ": " "})
 
 
@@ -51,12 +53,51 @@ def _normalise(text: str) -> tuple[str, list[int]]:
     return "".join(out), index
 
 
+_HYPHEN_BREAK = re.compile(r"(?<=\w)-[ \t]*\n\s*(?=\w)")
+
+
+def _loose(text: str) -> tuple[str, list[int]]:
+    """Letters and digits only, one space between words, ligatures split ("ﬁ" -> "fi"),
+    and words broken across a line with a hyphen joined again. With an index back to the original."""
+    skip: set[int] = set()
+    for match in _HYPHEN_BREAK.finditer(text):
+        skip.update(range(match.start(), match.end()))
+    out: list[str] = []
+    index: list[int] = []
+    previous_space = True
+    for i, char in enumerate(text):
+        if i in skip:
+            continue
+        for piece in unicodedata.normalize("NFKC", char):
+            if piece.isalnum():
+                out.append(piece.lower())
+                index.append(i)
+                previous_space = False
+            elif not previous_space:
+                out.append(" ")
+                index.append(i)
+                previous_space = True
+    while out and out[-1] == " ":
+        out.pop()
+        index.pop()
+    return "".join(out), index
+
+
 def find_quote(quote: str, message: Message) -> str | None:
     """The original words the quote points at, or None if they aren't in the message."""
+    return find_in_text(quote, message_lines(message))
+
+
+def find_in_text(quote: str, source: str) -> str | None:
+    """The original words the quote points at, or None if they aren't in the text.
+
+    Tried in order: the words as written (ignoring case, spacing and quote marks); then
+    letters and digits only, which forgives a PDF's ligatures, hyphenated line breaks and
+    punctuation; then, for texts up to FUZZY_MAX_SOURCE characters, a near match.
+    """
     quote = quote.strip()
     if not quote:
         return None
-    source = message_lines(message)
     norm_source, index = _normalise(source)
     norm_quote, _ = _normalise(quote)
     if not norm_quote:
@@ -66,7 +107,18 @@ def find_quote(quote: str, message: Message) -> str | None:
     if position >= 0:
         return source[index[position] : index[position + len(norm_quote) - 1] + 1]
 
-    if len(norm_quote) < FUZZY_MIN_LENGTH or len(norm_source) < len(norm_quote) * 0.8:
+    loose_source, loose_index = _loose(source)
+    loose_quote, _ = _loose(quote)
+    if len(loose_quote) >= FUZZY_MIN_LENGTH:
+        position = loose_source.find(loose_quote)
+        if position >= 0:
+            return source[loose_index[position] : loose_index[position + len(loose_quote) - 1] + 1]
+
+    if (
+        len(norm_quote) < FUZZY_MIN_LENGTH
+        or len(norm_source) < len(norm_quote) * 0.8
+        or len(norm_source) > FUZZY_MAX_SOURCE
+    ):
         return None
     best_score, best_span = 0.0, None
     size = len(norm_quote)

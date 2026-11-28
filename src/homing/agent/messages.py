@@ -215,8 +215,18 @@ def morning(day: datetime, classes: list[dict], due: list, new_notes: list, tz: 
         lines.append("📝 Nothing due this week that I know of 🙌")
     if new_notes:
         lines += ["", "📎 <b>New in your library</b>"]
-        lines += [f"• {esc(m['display_name'])} ({esc(m['course'])})" for m in new_notes[:6]]
+        lines += [library_line(item) for item in new_notes[:6]]
     return "\n".join(lines)
+
+
+def library_line(item: dict) -> str:
+    """'• <b>Week 6 slides.pdf</b> (CSC 505): 24 slides on scheduling and deadlock', plus what changed."""
+    text = f"• <b>{esc(item['display_name'])}</b> ({esc(item['course'])})"
+    if item.get("about"):
+        text += f": {esc(item['about'])}"
+    if item.get("changed"):
+        text += f"\n   🔄 New version: {esc(item['changed'])}"
+    return text
 
 
 def before_class(lesson: dict, due: list, notes: list, tz: tzinfo, now: datetime) -> str:
@@ -231,11 +241,15 @@ def before_class(lesson: dict, due: list, notes: list, tz: tzinfo, now: datetime
     else:
         lines.append(f"• Nothing due for {esc(lesson['course'])} that I know of")
     if notes:
-        lines.append("• <b>Latest notes:</b> " + ", ".join(esc(m["display_name"]) for m in notes))
+        lines += ["", "📎 <b>Latest notes</b>"]
+        lines += [library_line(item) for item in notes]
     return "\n".join(lines)
 
 
-def friday(monday: datetime, week: list[tuple[datetime, list[dict]]], due: list, tz: tzinfo, now: datetime) -> str:
+def friday(
+    monday: datetime, week: list[tuple[datetime, list[dict]]], due: list, tz: tzinfo, now: datetime,
+    new_files: list[dict] | tuple = (),
+) -> str:
     friday_date = monday + timedelta(days=4)
     lines = [f"🗓️ <b>Your week ahead</b> ({monday.day} {monday:%b} – {friday_date.day} {friday_date:%b})", ""]
     for day, classes in week:
@@ -248,6 +262,10 @@ def friday(monday: datetime, week: list[tuple[datetime, list[dict]]], due: list,
         lines += [due_line(d, tz, now) for d in due]
     else:
         lines.append("📝 Nothing due before next weekend that I know of 🙌")
+    if new_files:
+        lines += ["", "📎 <b>New in your library this week</b>"]
+        lines += [library_line(item) for item in new_files[:8]]
+        lines.append("Notes on each are filed next to it: <code>homing library show NAME</code>")
     lines += ["", "Have a good weekend 👋"]
     return "\n".join(lines)
 

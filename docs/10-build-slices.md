@@ -2,9 +2,20 @@
 
 How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was **Fri 27 Nov 18:00**, and code freeze is **Mon 30 Nov 18:00**.
 
-**Re-planned Sat 28 Nov, 11:45 UTC:** Isreal has class on Monday and may not be free, so **everything finishes Sunday night**. Monday is only a buffer.
-- **Saturday:** S8 briefs, S9 drop folder and Trap Pack, S10 live view, S11 demo class and mock mode.
-- **Sunday:** polish, S12 fresh-clone test and final README, S13 video and submission, by Sunday 21:00 Lagos.
+**Re-planned Sat 28 Nov, afternoon: plan v2.** S0–S10 below are layer 0, finished. The rest is built in layers ([PLAN §10](PLAN.md#10-scope-build-order-and-cut-lines)). Each layer is finished, with tests and a step doc, before the next starts, and a layer that can't be finished is cut, not half-shipped.
+
+| Layer | What | Priority | Checkpoint | Status |
+|---|---|---|---|---|
+| 0 | S0–S10 below: watching, sorting, checks, deadlines, library, briefs, live Telegram, Trap Pack, live view | done | — | **done** |
+| 1 | Reading: text by page, search, checking against what you hold, checked notes, the reading brief | must | CP-A, Sat 28 23:00 | **done Sat 28** ([step 15](steps/15-reading.md)) |
+| 2 | Cases: the planner, its tools, the case file, the study kit | must | CP-B, Sun 29 12:00: one case end to end on the demo class | |
+| 3 | Who to believe: all the reps, then trusted classmates | must / should | | |
+| 4 | Revision sessions in free time, nudges, re-planning | should | | |
+| 5 | Judgeable: demo class, mock mode, README, fresh-clone test (was S11–S12) | must | Feature freeze, Sun 29 18:00 | |
+
+Isreal records the video and submits (was S13), Sunday evening or Monday, by Mon 30 Nov 16:00 UTC.
+
+The earlier re-plan (Sat 28 Nov, 11:45 UTC: everything finishes Sunday night) is replaced by the checkpoints above.
 
 **A slice** is a piece of work that ends in something you can see working on real data. It's never "half the backend". Each slice lists:
 - what it builds;

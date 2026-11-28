@@ -31,7 +31,9 @@ Homing reads other people's words: classmates who never signed up for it. That s
 
 - Attachments from exports are never opened. The reader only checks that they exist.
 - Files fetched from Telegram or the drop folder are size-capped (50 MB), copied into `library/` with a cleaned name, and never run.
-- Every write path is checked to stay inside `library/` ([05](05-verification.md#policy-verifypolicypy)).
+- Every write path is checked to stay inside `library/` ([05](05-verification.md#policy-verifypolicypy)), including each `<file>.notes.md`.
+- Study files are read for their text only ([04](04-ingestion.md#reading-study-files-layer-1-built)). Macros are never touched. Zip bombs and XML entities are refused, and reading is capped at 25 MB and 300 pages.
+- **Course files are masked differently from chats.** Before a file's text goes to the model, matric numbers and long numbers (phones) are masked, but capitalised words are kept, because a handout's headings ("Process Scheduling") are terms, not people. A class list inside a handout would therefore keep its names: that's a known limit.
 
 ## Who Homing can message
 

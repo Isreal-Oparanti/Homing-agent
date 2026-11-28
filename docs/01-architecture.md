@@ -70,7 +70,9 @@ flowchart LR
 | `homing drop FOLDER [--home DIR]` | Runs emails, web pages, PDFs, notes, data files and transcripts through the pipeline, then reports per file and checks for leaked canaries. **Built.** |
 | `homing run` | The live agent: Telegram groups, alerts, briefs on the clock, `/start`, `/status`, `/brief`, `/stop`. **Built.** |
 | `homing deadlines [--evidence] [--rebuild] [--mask]` | Lists deadlines with a plain explanation. `--rebuild` recomputes them from the checked labels. **Built.** |
-| `homing library add FILE… / list` | Files study materials under their course, or lists the library. **Built.** |
+| `homing library add FILE… [--course C] [--notes]` | Files study materials under their course, reads each one page by page, and checks it against what's held: a repeat (same bytes or same words), a newer version (and which pages changed), or new. `--notes` also writes checked notes. **Built.** |
+| `homing library read [--notes] / show NAME / list` | Reads files filed before reading existed, shows a file's notes, or lists the library with what each file covers. **Built.** |
+| `homing search WORDS… [--in files\|groups] [--course C] [--mask]` | Full-text search inside every file and every message Homing holds, best match first. **Built.** |
 | `homing watch [TRACE] [--all] [--once]` | The live view: follows the newest run's trace in a second terminal. Each step gets one line (labels, decisions with their reason, tool calls, sends, refusals), plus a running tally of messages, labels, decisions, sends, blocks and tokens. **Built.** |
 | `homing stop [--clear]` | The kill switch. `--clear` lets runs start again. **Built.** |
 

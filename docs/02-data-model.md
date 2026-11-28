@@ -20,7 +20,10 @@ Times are stored in UTC as ISO 8601 text. The original words are always kept bes
 | `messages` | `id` PK, `source`, `channel`, `sender`, `sent_at`, `text`, `attachments` (JSON), `flags` (JSON), `seen_at` | Insert-or-ignore on `id`, so a replay never duplicates. |
 | `sortings` | `message_id` PK, `kind`, `course`, `quote`, `fields` (JSON), `model`, `verified`, `dropped_reason` | One row per message. A dropped sorting stays, with its reason. |
 | `profile` | `key` PK, `value` (JSON), `sure` (bool), `asked_at`, `answered_at` | Keys: `courses`, `courses_maybe`, `official_channels`, `reps`, `timetable`, `setup_finished`, `setup_finished_at`, `telegram_offset`, `briefs_sent`. `reps` holds display names as each source shows them: a rep on Telegram needs their Telegram name added with `homing setup --set reps=…`. |
-| `materials` | `id`, `course`, `sha256`, `display_name`, `path`, `first_message_id`, `replaces_id`, `times_posted`, `added_at` | Unique on `sha256`. A repeat post adds to `times_posted`. `added_at` is the agent's clock, so a replayed file arrives at its replayed time (migration 2). |
+| `materials` | `id`, `course`, `sha256`, `display_name`, `path`, `first_message_id`, `replaces_id`, `times_posted`, `added_at`, `read_status`, `read_reason`, `page_unit`, `page_count`, `text_sha`, `read_flags` (JSON), `flagged_pages` (JSON), `changes` (JSON) | Unique on `sha256`. A repeat post adds to `times_posted`. `added_at` is the agent's clock, so a replayed file arrives at its replayed time (migration 2). `read_status` is `read`, `no_text`, `not_read`, `unreadable` or `refused`, with `read_reason` in plain words. `text_sha` is the hash of the file's words, so a re-saved copy is a repeat. `changes` says which pages a new version added, changed or took out (migration 4). |
+| `pages` | `material_id` + `number` PK, `text` | A file's text, page by page: PDF pages, slides, Word pages, or parts of plain text (`materials.page_unit`). |
+| `notes` | `material_id` PK, `model`, `notes` (JSON: `kind`, `topics`, `key_terms`, `stressed`, `left_out`), `dropped` (JSON), `pages_read` (JSON), `written_at` | Only what passed the checks in `reading/notes.py`. `dropped` keeps every proposal thrown away, with why. |
+| `page_index` · `message_index` | FTS5 tables: `text` plus `material_id`/`number` or `message_id` | Full-text search over every page and every non-system message. A message's attached file names are indexed with its words. Messages stored before migration 4 are indexed once, by code, right after it runs. |
 | `deadlines` | `id`, `course`, `item`, `status`, `planning_due_at`, `settled_due_at`, `updated_at` | Never deleted. `cancelled` is a status, set only by the evidence rules. |
 | `claims` | `id`, `deadline_id`, `message_id`, `due_text`, `due_at`, `basis`, `direction`, `quote`, `weight` | Every claim stays, so the evidence can be shown and replayed. |
 | `details` | `id`, `course`, `message_id`, `quote`, `summary` | Useful facts, with who said them. |
@@ -33,6 +36,7 @@ Times are stored in UTC as ISO 8601 text. The original words are always kept bes
 1. All the tables.
 2. `materials.added_at`.
 3. Indexes on `claims` (deadline and message), `deadlines` (course and item), `deliveries` (kind and time) and `materials` (course).
+4. Reading (Layer 1): the reading columns on `materials`, the `pages` and `notes` tables, and the `page_index` and `message_index` search tables. Then a backfill indexes every stored message. On Isreal's real store (32,336 messages) the migration and backfill took about a second.
 
 ## Trace events
 
@@ -54,7 +58,7 @@ Each line of `traces/<run-id>.jsonl` is one event (`audit/trace.py`, **built**):
 | `model_call` | A model request returns, with tokens and timing. |
 | `sorting` | A sorting is accepted or dropped, with the reason. |
 | `decision` | A deadline's status changes, with the claims behind it. |
-| `tool_call` · `tool_result` | A tool is asked to act, and what happened. |
+| `tool_call` · `tool_result` · `tool_error` | A tool is asked to act, and what happened. `library.file` results carry how the file was read and what changed; `library.notes` results carry the topics kept and every note thrown away, with why. |
 | `guard_blocked` | A tool refused an action (wrong recipient, path outside the library, the alert cap). |
 | `delivery` · `delivery_failed` | An alert, brief or reply is sent, or failed to send (retried once, then the run carries on). |
 | `sort_failed` | The model failed on a batch. The batch is retried later, up to 3 times. |

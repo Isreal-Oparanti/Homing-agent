@@ -106,3 +106,38 @@ def validate(value: Any, schema: dict[str, Any], path: str = "$") -> list[str]:
         for index, item in enumerate(value):
             errors.extend(validate(item, schema["items"], f"{path}[{index}]"))
     return errors
+
+
+FILE_KINDS = ["lecture_notes", "slides", "past_questions", "course_outline", "handout", "assignment", "textbook", "other"]
+
+NOTES_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": FILE_KINDS},
+        "topics": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "pages": {"type": "array", "items": {"type": "integer"}},
+                    "quote": {"type": "string"},
+                },
+                "required": ["name", "pages", "quote"],
+                "additionalProperties": False,
+            },
+        },
+        "key_terms": {"type": "array", "items": {"type": "string"}},
+        "stressed": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"page": {"type": "integer"}, "quote": {"type": "string"}},
+                "required": ["page", "quote"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["kind", "topics", "key_terms", "stressed"],
+    "additionalProperties": False,
+}

@@ -6,6 +6,7 @@ Never edit a migration that has shipped; add a new one.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -140,7 +141,69 @@ CREATE INDEX IF NOT EXISTS deliveries_by_kind ON deliveries (kind, sent_at);
 CREATE INDEX IF NOT EXISTS materials_by_course ON materials (course);
 """
 
-MIGRATIONS: list[str] = [_V1, _V2, _V3]
+# Layer 1, reading: each file's text by page, its notes, and full-text indexes over pages
+# and messages (SQLite FTS5), so the agent can search everything it holds.
+_V4 = """
+ALTER TABLE materials ADD COLUMN read_status TEXT;
+ALTER TABLE materials ADD COLUMN read_reason TEXT;
+ALTER TABLE materials ADD COLUMN page_unit TEXT;
+ALTER TABLE materials ADD COLUMN page_count INTEGER;
+ALTER TABLE materials ADD COLUMN text_sha TEXT;
+ALTER TABLE materials ADD COLUMN read_flags TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE materials ADD COLUMN flagged_pages TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE materials ADD COLUMN changes TEXT;
+CREATE INDEX IF NOT EXISTS materials_by_text ON materials (text_sha);
+
+CREATE TABLE pages (
+    material_id INTEGER NOT NULL REFERENCES materials (id),
+    number      INTEGER NOT NULL,
+    text        TEXT NOT NULL,
+    PRIMARY KEY (material_id, number)
+);
+
+CREATE TABLE notes (
+    material_id INTEGER PRIMARY KEY REFERENCES materials (id),
+    model       TEXT NOT NULL,
+    notes       TEXT NOT NULL,
+    dropped     TEXT NOT NULL DEFAULT '[]',
+    pages_read  TEXT NOT NULL DEFAULT '[]',
+    written_at  TEXT NOT NULL
+);
+
+CREATE VIRTUAL TABLE page_index USING fts5(
+    text, material_id UNINDEXED, number UNINDEXED, tokenize = 'unicode61 remove_diacritics 2'
+);
+CREATE VIRTUAL TABLE message_index USING fts5(
+    text, message_id UNINDEXED, tokenize = 'unicode61 remove_diacritics 2'
+);
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4]
+
+
+def message_index_text(text: str, attachments_json: str) -> str:
+    """What search sees for a message: its words, then the names of any files attached."""
+    try:
+        names = [a.get("display_name") or a.get("filename") or "" for a in json.loads(attachments_json or "[]")]
+    except (json.JSONDecodeError, AttributeError):
+        names = []
+    return "\n".join([text, *[n for n in names if n]]).strip()
+
+
+def _index_existing_messages(conn: sqlite3.Connection) -> None:
+    rows = conn.execute(
+        "SELECT id, text, attachments FROM messages WHERE is_system = 0 AND is_deleted = 0"
+    ).fetchall()
+    conn.execute("BEGIN")
+    conn.executemany(
+        "INSERT INTO message_index (text, message_id) VALUES (?, ?)",
+        ((message_index_text(row["text"], row["attachments"]), row["id"]) for row in rows),
+    )
+    conn.execute("COMMIT")
+
+
+# Data a migration needs filled in by code, run once right after that migration.
+BACKFILLS = {4: _index_existing_messages}
 
 
 def connect(path: Path) -> sqlite3.Connection:
@@ -160,4 +223,6 @@ def migrate(conn: sqlite3.Connection) -> int:
     version = conn.execute("PRAGMA user_version").fetchone()[0]
     for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
         conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {number};\nCOMMIT;")
+        if number in BACKFILLS:
+            BACKFILLS[number](conn)
     return len(MIGRATIONS)

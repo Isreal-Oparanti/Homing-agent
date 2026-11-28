@@ -75,3 +75,11 @@ class Message:
     is_system: bool = False
     is_deleted: bool = False
     is_edited: bool = False
+
+
+@dataclass(frozen=True)
+class Page:
+    """One page of a study file's text: a PDF page, a slide, a Word page, or a part of plain text."""
+
+    number: int
+    text: str

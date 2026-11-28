@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from homing.commands import agent, inputs
+from homing.commands import agent, inputs, library
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -59,12 +59,24 @@ def build_parser() -> argparse.ArgumentParser:
     deadlines.add_argument("--evidence", action="store_true", help="Show each claim behind each deadline")
     deadlines.add_argument("--mask", action="store_true", help="Mask names and numbers in the output")
 
-    library = commands.add_parser("library", help="File study materials, or list the library.")
+    library = commands.add_parser("library", help="File, read and take notes on study materials.")
     actions = library.add_subparsers(dest="action", required=True)
-    add = actions.add_parser("add", help="File documents under their course.")
+    add = actions.add_parser("add", help="File documents under their course, and read them.")
     add.add_argument("files", nargs="+")
     add.add_argument("--course", default="", help="The course code, if the file name doesn't say")
+    add.add_argument("--notes", action="store_true", help="Also write checked notes on each new file (needs a model)")
+    read = actions.add_parser("read", help="Read files filed before reading existed.")
+    read.add_argument("--notes", action="store_true", help="Also write checked notes on every file without them")
+    show = actions.add_parser("show", help="A file's notes: what it covers, by page.")
+    show.add_argument("name", help="Part of the file's name, or its id")
     actions.add_parser("list", help="Show what's in the library, by course.")
+
+    search = commands.add_parser("search", help="Search inside every file and message Homing holds.")
+    search.add_argument("query", nargs="+")
+    search.add_argument("--course", default="", help="Only files for this course")
+    search.add_argument("--limit", type=int, default=8)
+    search.add_argument("--in", dest="where", choices=["all", "files", "groups"], default="all")
+    search.add_argument("--mask", action="store_true", help="Mask names and numbers in the output")
 
     watch = commands.add_parser("watch", help="The live view: follow a run's trace as it happens.")
     watch.add_argument("trace", nargs="?", default=None, help="A trace file; the newest run by default")
@@ -106,7 +118,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "deadlines":
         return agent.deadlines(rebuild=args.rebuild, evidence=args.evidence, mask=args.mask)
     if args.command == "library":
-        return agent.library(args.action, getattr(args, "files", []), course=getattr(args, "course", ""))
+        if args.action == "add":
+            return library.add(args.files, course=args.course, notes=args.notes)
+        if args.action == "read":
+            return library.read(notes=args.notes)
+        if args.action == "show":
+            return library.show(args.name)
+        return library.list_()
+    if args.command == "search":
+        return library.search(" ".join(args.query), course=args.course, limit=args.limit, mask=args.mask, where=args.where)
     if args.command == "watch":
         return agent.watch(args.trace, show_all=args.all, once=args.once)
     if args.command == "stop":

@@ -1,6 +1,7 @@
 """`homing run`: the live agent on Telegram. See docs/01-architecture.md.
 
-Tasks: poll Telegram, run the pipeline, flush quiet groups, watch the kill switch.
+Tasks: poll Telegram, run the pipeline, flush quiet groups, take notes on new files,
+watch the kill switch.
 `/stop` from the student, or `homing stop`, cancels every task mid-step.
 """
 
@@ -72,6 +73,13 @@ async def run_live(
     calendar = Calendar(settings.calendar_path, settings.home, store)
     book = DeadlineBook(store, trace, clock, calendar, tz)
     library = Library(settings.library_dir, store, trace, clock)
+    notes_queue: asyncio.Queue[int] = asyncio.Queue()
+
+    async def take_notes() -> None:
+        """New files get checked notes in the background, so polling never waits on the model."""
+        while True:
+            material_id = await notes_queue.get()
+            await library.take_notes(material_id, gateway, settings.model_judge)
 
     async def on_change(change: Change) -> None:
         await alert_if_needed(change, store, notifier, clock, tz)
@@ -117,7 +125,9 @@ async def run_live(
             try:
                 path = await client.download(attachment.location.split(":", 1)[1], target)
                 course = course_from_name(f"{name} {message.text}")
-                library.file(path, display_name=name, course=course, message_id=message.id)
+                filed = library.file(path, display_name=name, course=course, message_id=message.id)
+                if filed.status != "repeat" and filed.reading is not None and filed.reading.status == "read":
+                    notes_queue.put_nowait(filed.material_id)
             except (TelegramError, httpx.HTTPError, GuardBlocked, OSError) as error:
                 trace.emit("file_failed", str(error), message_id=message.id, name=name)
             finally:
@@ -154,6 +164,7 @@ async def run_live(
         asyncio.create_task(poll(), name="telegram"),
         asyncio.create_task(pipeline.run(queue), name="pipeline"),
         asyncio.create_task(pipeline.flush_idle(idle_flush_s), name="flush-idle"),
+        asyncio.create_task(take_notes(), name="notes"),
     }
     if briefs:
         tasks.add(asyncio.create_task(run_briefs(store, clock, tz, notifier, trace), name="briefs"))

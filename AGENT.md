@@ -6,7 +6,7 @@ Research & Study.
 
 ## The job
 
-Keep each of a student's courses in order from the class group chats. It files the notes, keeps the deadlines and the useful details, and briefs the student before each class. After a one-time check with the student, it runs unattended.
+Keep each of a student's courses in order from the class group chats. It reads every file shared and files it with checked notes, keeps the deadlines and the useful details, and briefs the student before each class, with what to read. After a one-time check with the student, it runs unattended.
 
 | | |
 |---|---|
@@ -43,8 +43,10 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `agent/briefs.py` | Morning, before-class and Friday briefs, on the agent's clock; `/brief` | built |
 | `agent/messages.py` | Every message the student reads: short, friendly, bold where it matters, evidence quoted, sent as Telegram HTML | built |
 | `sources/drop_folder.py` | Emails, web pages (hidden parts kept apart), PDFs, notes, data files, transcripts split into speaker turns; `homing drop` | built |
-| `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | planned |
-| `tools/library.py` | Files study materials under their course, keeps each once, recognises new versions | built |
+| `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | built |
+| `tools/library.py` | Files study materials under their course and checks each against what's held: a repeat (same bytes or same words), a newer version (by name or by its pages, with which pages changed), or new. Files checked notes next to each. | built |
+| `reading/` | Reads files page by page (PDF, PowerPoint, Word, text) with zip-bomb and XML-entity guards; compares versions; notes the model proposes and code checks word for word | built |
+| `homing search` | Full-text search (SQLite FTS5) inside every file and every message | built |
 | `agent/deadlines.py` · `agent/judge.py` | Claims to deadlines; a plain explanation of each | built |
 | `tools/calendar.py` | `calendar.ics`, rewritten whenever a deadline changes | built |
 | `agent/sort.py` | Labels batches of 20 consecutive messages with the model | built |
@@ -58,7 +60,7 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | Tool | It can | It can't |
 |---|---|---|
 | Read inputs | Read connected groups, exports and the drop folder | Post anywhere |
-| File a note | Write into `library/<course>/` | Write outside the library folder |
+| File a note | Write a file and its `.notes.md` into `library/<course>/`; read a file's text | Write outside the library folder; run or unpack anything beyond the parts that hold text |
 | Update the calendar | Add a deadline, or mark one disputed or confirmed | Delete a deadline because someone claimed something |
 | Message the student | Send to the one Telegram user id in `.env` | Message anyone else |
 | Ask the student | Ask during setup, once for each thing it's unsure of | Keep asking after setup |

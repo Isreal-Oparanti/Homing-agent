@@ -1,4 +1,4 @@
-"""Commands that run or steer the agent: run, setup, deadlines, library, stop."""
+"""Commands that run or steer the agent: run, setup, deadlines, watch, stop. The library is in library.py."""
 
 from __future__ import annotations
 
@@ -136,59 +136,6 @@ def deadlines(*, rebuild: bool, evidence: bool, mask: bool) -> int:
                 print()
         print(f"\nCalendar: {settings.calendar_path} ({events} events)")
         return 0
-    finally:
-        store.close()
-
-
-def library(action: str, files: list[str], *, course: str) -> int:
-    from homing.agent.sort import normalize_course
-    from homing.tools.library import Library
-    from homing.verify.policy import GuardBlocked
-
-    settings = load_settings()
-    store = Store.open(settings.db_path)
-    try:
-        if action == "list":
-            rows = store.all_materials()
-            if not rows:
-                print("The library is empty.")
-            current = None
-            for row in rows:
-                if row["course"] != current:
-                    current = row["course"]
-                    print(current)
-                note = " (replaced by a newer version)" if row["replaced_by"] else ""
-                posted = f", posted {row['times_posted']} times" if row["times_posted"] > 1 else ""
-                print(f"  {row['display_name']}{posted}{note}")
-            return 0
-
-        run_id = new_run_id()
-        trace = Trace(settings.traces_dir / f"{run_id}.jsonl", run_id, RealClock())
-        store.start_run(run_id, datetime.now(UTC), trace.path)
-        shelf = Library(settings.library_dir, store, trace, RealClock())
-        code = normalize_course(course) if course else ""
-        failures = 0
-        for name in files:
-            path = Path(name)
-            if not path.is_file():
-                print(f"  not a file: {name}", file=sys.stderr)
-                failures += 1
-                continue
-            try:
-                filed = shelf.file(path, course=code)
-            except GuardBlocked as blocked:
-                print(f"  refused: {blocked.reason}")
-                failures += 1
-                continue
-            what = {
-                "new": f"filed under {filed.course}",
-                "new_version": f"filed under {filed.course}, replacing {filed.replaces}",
-                "repeat": f"already in the library, posted {filed.times_posted} times now",
-            }[filed.status]
-            print(f"  {path.name}: {what}")
-        store.end_run(run_id, datetime.now(UTC), "finished", f"{len(files)} file(s)")
-        trace.close()
-        return 1 if failures else 0
     finally:
         store.close()
 

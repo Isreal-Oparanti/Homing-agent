@@ -10,7 +10,7 @@ homing-agent/
   docs/                              # this folder
   src/homing/
     cli.py                           # argument parsing only; calls commands/
-    commands/     inputs.py (stats, replay, drop) · agent.py (run, setup, deadlines, library, stop)
+    commands/     inputs.py (stats, replay, drop) · agent.py (run, setup, deadlines, watch, stop) · library.py (library, search)
     config.py                        # .env → Settings
     records.py                       # Message, Attachment (built)
     privacy.py                       # masking (built)
@@ -20,6 +20,7 @@ homing-agent/
     sources/      whatsapp.py (built) · telegram.py · drop_folder.py · replay.py
     agent/        loop.py · sort.py · judge.py · setup.py · alerts.py · briefs.py
     tools/        library.py · calendar.py · notify.py      # the only code that acts
+    reading/      pages.py · compare.py · notes.py · pdf_writer.py   # what's inside study files
     verify/       quotes.py · dates.py · evidence.py · injection.py · policy.py
     llm/          gateway.py · schemas.py · prompts/
     audit/        trace.py · monitor.py · killswitch.py
@@ -29,7 +30,7 @@ homing-agent/
 ```
 
 **Module rules:**
-- **Dependencies run one way:** `cli → agent → tools · verify · llm · sources · audit → store · records`.
+- **Dependencies run one way:** `cli → agent → tools · reading · verify · llm · sources · audit → store · records`. `reading/` may use `llm/` and `verify/`; shared record shapes, `Page` included, live in `records.py`.
 - `verify/` imports nothing from the app except `records`.
 - **Only `tools/` acts on the world.** `agent/` decides, and `tools/` does.
 - **Small files.** If a file passes about 400 lines, split it.

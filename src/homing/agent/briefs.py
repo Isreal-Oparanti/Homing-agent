@@ -7,6 +7,7 @@ so a replay at 3,600x sends them in order too.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, tzinfo
 
@@ -14,6 +15,8 @@ from homing.agent import messages
 from homing.agent.setup import WEEKDAYS
 from homing.audit.trace import Trace
 from homing.clock import Clock
+from homing.reading.compare import Changes, describe
+from homing.reading.notes import one_line
 from homing.store.repo import Store
 
 MORNING = time(7, 0)
@@ -35,6 +38,26 @@ def _classes_on(timetable: list[dict], day: datetime) -> list[dict]:
     return sorted((c for c in timetable if c["day"] == name), key=lambda c: c["start"])
 
 
+def library_items(store: Store, rows: list) -> list[dict]:
+    """Files as the briefs show them: what each covers (from its checked notes) and what changed."""
+    items = []
+    for row in rows:
+        about = ""
+        if row["read_status"] == "read":
+            about = one_line(store.notes_for(row["id"]), row["page_unit"], row["page_count"] or 0)
+        changed = ""
+        if row["replaces_id"] is not None and row["changes"]:
+            changed = describe(Changes.from_dict(json.loads(row["changes"])), row["page_unit"] or "page")
+        items.append({"display_name": row["display_name"], "course": row["course"], "about": about, "changed": changed})
+    return items
+
+
+def _current(store: Store, rows: list) -> list:
+    """Leave out files a newer version has already replaced."""
+    replaced = {row["replaces_id"] for row in store.all_materials() if row["replaces_id"] is not None}
+    return [row for row in rows if row["id"] not in replaced]
+
+
 def morning(store: Store, now: datetime, tz: tzinfo) -> str:
     """Today's classes, what's due this week, new files since yesterday. Gathered here, worded in messages.py."""
     local = now.astimezone(tz)
@@ -42,7 +65,7 @@ def morning(store: Store, now: datetime, tz: tzinfo) -> str:
         local,
         _classes_on(store.get_profile("timetable", []), local),
         store.deadlines_due_between(now, now + timedelta(days=7)),
-        store.materials_added_since(now - timedelta(days=1)),
+        library_items(store, _current(store, store.materials_added_since(now - timedelta(days=1)))),
         tz,
         now,
     )
@@ -51,7 +74,7 @@ def morning(store: Store, now: datetime, tz: tzinfo) -> str:
 def before_class(store: Store, lesson: dict, now: datetime, tz: tzinfo) -> str:
     course = lesson["course"]
     due = [d for d in store.deadlines_due_between(now, now + timedelta(days=14)) if d["course"] == course]
-    return messages.before_class(lesson, due, store.latest_materials(course), tz, now)
+    return messages.before_class(lesson, due, library_items(store, store.latest_materials(course)), tz, now)
 
 
 def friday(store: Store, now: datetime, tz: tzinfo) -> str:
@@ -60,7 +83,8 @@ def friday(store: Store, now: datetime, tz: tzinfo) -> str:
     timetable = store.get_profile("timetable", [])
     week = [(monday + timedelta(days=i), _classes_on(timetable, monday + timedelta(days=i))) for i in range(5)]
     due = store.deadlines_due_between(now, monday + timedelta(days=7))
-    return messages.friday(monday, week, due, tz, now)
+    new_files = library_items(store, _current(store, store.materials_added_since(now - timedelta(days=7))))
+    return messages.friday(monday, week, due, tz, now, new_files)
 
 
 def upcoming(now: datetime, timetable: list[dict], tz: tzinfo, days: int = 8) -> list[Slot]:
