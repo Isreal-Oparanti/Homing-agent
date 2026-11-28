@@ -304,3 +304,23 @@ def test_a_refused_step_repeated_word_for_word_is_turned_away_at_once(tmp_path):
     first, second = store.case_steps(case_id)[:2]
     assert "already backs this deadline" in first["result"]
     assert second["result"].startswith("You tried exactly this at step 1")
+
+
+def test_rebuilding_deadlines_keeps_cases_and_the_evidence_they_added(tmp_path):
+    store, trace, book, deadline, outline, _ = world(tmp_path)
+    case_id = store.open_case(deadline["id"], goal_for(deadline), NOW)
+    handler, _ = planner([act("add_evidence", material_id=outline, pages=[2], quote="Test 1: Thursday 3 December, 10am",
+                              due_text="Thursday 3 December, 10am"), act("give_up", text="enough for this test")])
+    runner, gateway = runner_for(tmp_path, store, trace, book, handler)
+    asyncio.run(runner.run(case_id))
+    asyncio.run(gateway.aclose())
+    # The world's two claims came from messages without stored sortings, so give them sortings first.
+    for message, due in ((M1, "next week Thursday 10am"), (M2, "Friday")):
+        store.save_sorting(message_id=message.id, kind="deadline", course="CSC 505", quote=message.text,
+                           fields={"due_text": due, "due_at": None, "basis": "passed_on", "direction": "neutral"},
+                           model="m", verified=True, dropped_reason="")
+    book.rebuild()
+    rebuilt = store.all_deadlines()
+    assert len(rebuilt) == 1
+    assert store.case(case_id)["deadline_id"] == rebuilt[0]["id"]  # the case followed its deadline
+    assert any(c["message_id"].startswith("page:") for c in store.claims_for(rebuilt[0]["id"]))  # the page claim stayed

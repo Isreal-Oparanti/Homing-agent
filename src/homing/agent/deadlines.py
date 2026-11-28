@@ -218,7 +218,13 @@ class DeadlineBook:
         return Change(deadline_id, deadline["course"], deadline["item"], before, decision, before_planning)
 
     def rebuild(self) -> int:
-        """Recompute every deadline from the checked sortings, in message time order."""
+        """Recompute every deadline from the checked sortings, in message time order.
+
+        Cases survive it: claims a case added (a course outline's page) are put back, and
+        each case is re-linked to the rebuilt deadline for the same course and kind of work.
+        """
+        links = self.store.case_links()
+        extras = self.store.extra_claims()
         self.store.clear_deadlines()
         count = 0
         for row in self.store.verified_sortings(("deadline", "change")):
@@ -242,6 +248,20 @@ class DeadlineBook:
             )
             self.consider(message, sorting, checked)
             count += 1
+        touched = set()
+        for claim in extras:
+            row = self.store.find_deadline(claim["course"], claim["item"])
+            deadline_id = row["id"] if row else self.store.create_deadline(claim["course"], claim["item"], self.clock.now())
+            due_at = datetime.fromisoformat(claim["due_at"].replace("Z", "+00:00")) if claim["due_at"] else None
+            self.store.add_claim(deadline_id=deadline_id, message_id=claim["message_id"], due_text=claim["due_text"],
+                                 due_at=due_at, basis=claim["basis"], direction=claim["direction"], quote=claim["quote"])
+            touched.add(deadline_id)
+            count += 1
+        for deadline_id in touched:
+            self.recompute(deadline_id)
+        for link in links:
+            row = self.store.find_deadline(link["course"], link["item"])
+            self.store.relink_case(link["id"], row["id"] if row else None)
         if self.calendar is not None:
             self.calendar.write()
         return count

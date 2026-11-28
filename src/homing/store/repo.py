@@ -323,8 +323,39 @@ class Store:
         ).fetchall()
 
     def clear_deadlines(self) -> None:
-        self._conn.execute("DELETE FROM claims")
-        self._conn.execute("DELETE FROM deadlines")
+        """Only for rebuilding. Cases keep pointing at old ids until relink_case() moves them."""
+        self._conn.execute("PRAGMA foreign_keys = OFF")
+        try:
+            self._conn.execute("DELETE FROM claims")
+            self._conn.execute("DELETE FROM deadlines")
+        finally:
+            self._conn.execute("PRAGMA foreign_keys = ON")
+
+    def case_links(self) -> list[sqlite3.Row]:
+        """Each case with the course and kind of work of its deadline, so a rebuild can find it again."""
+        return self._conn.execute(
+            "SELECT c.id, d.course, d.item FROM cases c JOIN deadlines d ON d.id = c.deadline_id"
+        ).fetchall()
+
+    def extra_claims(self) -> list[sqlite3.Row]:
+        """Claims that didn't come from a checked label (a case added them), which a rebuild must keep."""
+        return self._conn.execute(
+            "SELECT c.*, d.course, d.item FROM claims c JOIN deadlines d ON d.id = c.deadline_id "
+            "WHERE NOT EXISTS (SELECT 1 FROM sortings s WHERE s.message_id = c.message_id AND s.verified = 1 "
+            "AND s.kind IN ('deadline', 'change')) ORDER BY c.id"
+        ).fetchall()
+
+    def relink_case(self, case_id: int, deadline_id: int | None) -> bool:
+        """Point a case at its rebuilt deadline. With no deadline (or one already taken), the case goes."""
+        taken = deadline_id is not None and self._conn.execute(
+            "SELECT 1 FROM cases WHERE deadline_id = ? AND id != ?", (deadline_id, case_id)
+        ).fetchone()
+        if deadline_id is None or taken:
+            self._conn.execute("DELETE FROM case_steps WHERE case_id = ?", (case_id,))
+            self._conn.execute("DELETE FROM cases WHERE id = ?", (case_id,))
+            return False
+        self._conn.execute("UPDATE cases SET deadline_id = ? WHERE id = ?", (deadline_id, case_id))
+        return True
 
     # Deliveries (everything sent to the student)
 
