@@ -41,7 +41,8 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `sources/telegram.py` · `drop_folder.py` | Live groups; emails, web pages, PDFs and transcripts | planned |
 | `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | planned |
 | `tools/` | The only code that acts: library, calendar, messages to the student | planned |
-| `verify/` | Quote checks, date parsing, evidence rules, injection screen, policy | planned |
+| `agent/sort.py` | Labels batches of 20 consecutive messages with the model | built |
+| `verify/` | Quote checks, date parsing, injection screen, policy guards (built); evidence rules (planned) | partly built |
 | `llm/gateway.py` | One model gateway: masking, cache, budget, retries, accounting | built |
 | `audit/` | Trace and kill switch (built); live view (planned) | partly built |
 

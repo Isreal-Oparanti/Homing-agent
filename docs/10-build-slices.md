@@ -24,7 +24,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 | S0 | Model check | Sat 28 | 0.5 | P0 | **done** ([results](06-models.md#s0-results-28-nov-20-made-up-class-messages-scriptssmoke_modelspy)) |
 | S1 | Foundations: config, store, trace, gateway, clock, replay | Sat 28 | 4 | P0 | **done** ([step 3](steps/03-foundations.md)) |
 | S2 | Sorter + eval E1 | Sat 28 | 3 | P0 | **done**: Spark sorts ([E1](08-testing-evals.md#e1--the-sorter-slice-s2), [step 4](steps/04-sorter.md)) |
-| S3 | Verify: quotes, dates, injection, policy | Sat 28 | 3 | P0 | |
+| S3 | Verify: quotes, dates, injection, policy | Sat 28 | 3 | P0 | **done** ([step 5](steps/05-checks.md)) |
 | S4 | Library | Sat 28 | 1.5 | P0 | |
 | S5 | Deadlines, evidence rules, calendar | Sat 28 | 3 | P0 | |
 | S6 | Setup (plug and play) | Sun 29 | 3 | P0 | |

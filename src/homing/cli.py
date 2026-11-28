@@ -52,6 +52,12 @@ def main(argv: list[str] | None = None) -> int:
         default=12.0,
         help="Quiet gaps longer than this are skipped instead of waited out.",
     )
+    replay_command.add_argument(
+        "--sort-days",
+        type=float,
+        default=None,
+        help="Also sort, with the model, messages from the last N days of the export, and check every label.",
+    )
     _add_date_order(replay_command)
 
     stop_command = commands.add_parser("stop", help="The kill switch: stop any running agent now.")
@@ -64,7 +70,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "stats":
         return _stats(args.paths, day_first=day_first, mask_groups=args.mask_groups)
     if args.command == "replay":
-        return _replay(args.paths, speed=args.speed, max_gap_hours=args.max_gap_hours, day_first=day_first)
+        return _replay(
+            args.paths,
+            speed=args.speed,
+            max_gap_hours=args.max_gap_hours,
+            day_first=day_first,
+            sort_days=args.sort_days,
+        )
     if args.command == "stop":
         return _stop(clear=args.clear)
     return 2
@@ -112,13 +124,45 @@ def _stats(paths: list[str], *, day_first: bool | None, mask_groups: bool) -> in
     return 0 if all_stats else 1
 
 
-def _replay(paths: list[str], *, speed: float, max_gap_hours: float, day_first: bool | None) -> int:
+def _replay(
+    paths: list[str],
+    *,
+    speed: float,
+    max_gap_hours: float,
+    day_first: bool | None,
+    sort_days: float | None,
+) -> int:
+    from datetime import UTC, datetime, timedelta
+    from zoneinfo import ZoneInfo
+
     from homing.agent.loop import run_replay
+    from homing.sources.replay import load_messages
 
     settings = load_settings()
+    sort_since = None
+    if sort_days is not None:
+        if not settings.model_api_key:
+            print("Sorting needs MODEL_API_KEY in .env.", file=sys.stderr)
+            return 1
+        try:
+            latest = max(
+                (m.sent_at for m in load_messages(paths, tz=ZoneInfo(settings.timezone), day_first=day_first)),
+                default=datetime.now(UTC),
+            )
+        except ExportError as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        sort_since = latest - timedelta(days=sort_days)
     try:
         result = asyncio.run(
-            run_replay(settings, paths, speed=speed, max_gap_hours=max_gap_hours, day_first=day_first)
+            run_replay(
+                settings,
+                paths,
+                speed=speed,
+                max_gap_hours=max_gap_hours,
+                day_first=day_first,
+                sort_since=sort_since,
+            )
         )
     except (StopActive, ExportError) as error:
         print(str(error), file=sys.stderr)
@@ -126,6 +170,13 @@ def _replay(paths: list[str], *, speed: float, max_gap_hours: float, day_first: 
     print(f"Run {result.run_id}: {result.status} ({result.reason})")
     print(f"  messages read: {result.messages_read:,}")
     print(f"  stored now: {result.stored_new:,}; already stored: {result.already_stored:,}")
+    if result.flagged:
+        print(f"  flagged as addressing an agent: {result.flagged}")
+    if sort_since is not None:
+        kinds = ", ".join(f"{k} {n}" for k, n in sorted(result.kinds.items(), key=lambda x: -x[1]))
+        print(f"  sorted and checked since {sort_since:%d %b %Y}: {kinds or 'none'}")
+        dropped = ", ".join(f"{reason} {n}" for reason, n in result.dropped.items())
+        print(f"  dropped by the checks: {dropped or 'none'}")
     print(f"  took {result.seconds:.1f} s; trace: {result.trace_path}")
     return 0 if result.status in ("finished", "stopped") else 1
 

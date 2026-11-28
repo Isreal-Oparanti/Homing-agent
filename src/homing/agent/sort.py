@@ -6,14 +6,13 @@ The labels are proposals. verify/ checks each one before anything acts on it (sl
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
 from datetime import tzinfo
 from pathlib import Path
 
 from homing.llm.gateway import Answer, Gateway
 from homing.llm.schemas import SORT_SCHEMA
 from homing.privacy import Masker
-from homing.records import Message
+from homing.records import Message, Sorting
 
 PROMPT = (Path(__file__).resolve().parent.parent / "llm" / "prompts" / "sort.md").read_text(
     encoding="utf-8"
@@ -21,18 +20,7 @@ PROMPT = (Path(__file__).resolve().parent.parent / "llm" / "prompts" / "sort.md"
 BATCH_SIZE = 20
 _COURSE = re.compile(r"\b([A-Za-z]{3})\s*-?\s*(\d{3})\b")
 
-
-@dataclass(frozen=True)
-class Sorting:
-    message_id: str
-    kind: str
-    course: str
-    quote: str
-    due_text: str
-    basis: str
-    direction: str
-    model: str
-    missing: bool = False
+__all__ = ["BATCH_SIZE", "Sorting", "normalize_course", "render", "sort_batch"]
 
 
 def normalize_course(text: str) -> str:

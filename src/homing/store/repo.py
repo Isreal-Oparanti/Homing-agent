@@ -99,6 +99,46 @@ class Store:
     def channels(self) -> list[str]:
         return [row[0] for row in self._conn.execute("SELECT DISTINCT channel FROM messages ORDER BY channel")]
 
+    def set_flags(self, message_id: str, flags: list[str]) -> None:
+        self._conn.execute(
+            "UPDATE messages SET flags = ? WHERE id = ?", (json.dumps(flags), message_id)
+        )
+
+    # Sortings
+
+    def save_sorting(
+        self,
+        *,
+        message_id: str,
+        kind: str,
+        course: str,
+        quote: str,
+        fields: dict[str, Any],
+        model: str,
+        verified: bool,
+        dropped_reason: str,
+    ) -> None:
+        self._conn.execute(
+            "INSERT OR REPLACE INTO sortings (message_id, kind, course, quote, fields, model, "
+            "verified, dropped_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                message_id,
+                kind,
+                course,
+                quote,
+                json.dumps(fields, ensure_ascii=False, default=str),
+                model,
+                int(verified),
+                dropped_reason or None,
+            ),
+        )
+
+    def is_sorted(self, message_id: str) -> bool:
+        return (
+            self._conn.execute("SELECT 1 FROM sortings WHERE message_id = ?", (message_id,)).fetchone()
+            is not None
+        )
+
     # Runs
 
     def start_run(self, run_id: str, started_at: datetime, trace_path: Path) -> None:

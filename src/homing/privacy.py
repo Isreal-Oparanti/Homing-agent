@@ -1,16 +1,46 @@
 """Mask people's names and numbers before anything leaves the student's machine.
 
-Real class chats are other people's words. Traces, samples and anything shown
-outside the student's own machine use these helpers first.
+Real class chats are other people's words. Model calls, traces, samples and anything
+shown outside the student's own machine go through these helpers first.
 """
 
 from __future__ import annotations
 
 import re
 
-# Phone numbers and other long digit runs (matric numbers, account numbers):
-# ten or more characters of digits, spaces and dashes, with an optional +.
+# Phone numbers and other long digit runs (account numbers): ten or more characters
+# of digits, spaces and dashes, with an optional +.
 _LONG_NUMBER = re.compile(r"(?<![\w+])\+?\d[\d \-]{8,}\d(?!\w)")
+
+# Matric and registration numbers: CSC/2021/167, MEE/2021/007, 2021/1234.
+_MATRIC = re.compile(r"\b(?:[A-Z]{2,5}/)?(?:19|20)\d{2}/\d{2,5}\b")
+
+# A run of capitalised words: "Bamigbola Olamide Dickson", "Eniola's".
+_CAPITALISED_RUN = re.compile(r"(?:\b[A-Z][a-z]+(?:['’]s)?\b[ \t]*){2,}")
+_WORD = re.compile(r"[A-Z][a-z]+(?:['’]s)?")
+
+# Capitalised words that aren't names. A run is split at these, so
+# "Owolabi Caleb Gbemiro Computer Science" masks the name but keeps the course.
+_NOT_NAMES = set(
+    """
+    a an and the of for to in on at by with from or but if so as is are be this that these those
+    i we you he she they it my our your his her their me us them
+    monday tuesday wednesday thursday friday saturday sunday today tomorrow tonight morning
+    afternoon evening night week weekend
+    january february march april may june july august september october november december
+    please kindly good dear hello hi hey thank thanks happy birthday congratulations welcome
+    note notes notice important reminder update urgent attention all everyone guys class group
+    computer science engineering electrical mechanical civil chemical department faculty
+    university college school hall lecture lecturer theatre room lab laboratory library venue
+    test exam exams assignment assignments project report quiz practical seminar tutorial course
+    courses semester session level student students programme program orientation registration
+    portal form forms fee fees payment logbook siwes it result results timetable
+    dr prof mr mrs ms sir ma madam engr pastor rev hod dean vc dvc
+    god jesus christ allah lord amen
+    whatsapp telegram google drive classroom instagram official announcement announcements
+    yes no okay ok sorry abeg oya omo una wetin dey
+    """.split()
+)
 
 
 def mask_numbers(text: str) -> str:
@@ -35,18 +65,22 @@ class Pseudonymizer:
 class Masker:
     """Reversible masking for text sent to a model.
 
-    Registered names (message senders) become 'Person 01'; long numbers become
-    '[number 1]'. unmask() puts the originals back, so a quote the model copies from
-    masked text maps back to the exact original words, which the quote check needs.
+    - Registered names (message senders) become 'Person 01'.
+    - Other runs of two or more capitalised words that look like names become '[name 1]'.
+    - Matric numbers become '[id 1]', and phone and other long numbers '[number 1]'.
 
-    Limit: only full sender names are masked. A first name alone inside a message
-    ("Thank you Kemi") is not. (confirm whether that matters on real data)
+    unmask() puts every original back, so a quote the model copies from masked text
+    maps back to the exact original words, which the quote check needs.
+
+    Limits: a single first name on its own ("Thank you Kemi") isn't masked, and a
+    lecturer's name after Dr or Prof is kept on purpose, because who said it is evidence.
     """
 
     def __init__(self) -> None:
         self._aliases = Pseudonymizer()
         self._alias_of: dict[str, str] = {}
-        self._number_key: dict[str, str] = {}
+        self._token_of: dict[tuple[str, str], str] = {}
+        self._counts: dict[str, int] = {}
         self._originals: dict[str, str] = {}
 
     def add_name(self, name: str | None) -> str | None:
@@ -58,21 +92,47 @@ class Masker:
         self._originals[alias] = name
         return alias
 
-    def mask(self, text: str) -> str:
-        def number(match: re.Match[str]) -> str:
-            value = match.group(0)
-            if value not in self._number_key:
-                key = f"[number {len(self._number_key) + 1}]"
-                self._number_key[value] = key
-                self._originals[key] = value
-            return self._number_key[value]
+    def _token(self, kind: str, value: str) -> str:
+        key = (kind, value)
+        if key not in self._token_of:
+            self._counts[kind] = self._counts.get(kind, 0) + 1
+            token = f"[{kind} {self._counts[kind]}]"
+            self._token_of[key] = token
+            self._originals[token] = value
+        return self._token_of[key]
 
-        # Names first: a sender whose name is a phone number should read as 'Person 03',
-        # the same as in the sender field, not as '[number 1]'.
+    def mask(self, text: str) -> str:
+        # 1. Senders, longest first. A sender whose name is a phone number reads
+        #    'Person 03', the same as in the sender field.
         masked = text
         for name in sorted(self._alias_of, key=len, reverse=True):
             masked = re.sub(rf"(?<![\w+]){re.escape(name)}(?!\w)", self._alias_of[name], masked)
-        return _LONG_NUMBER.sub(number, masked)
+        # 2. Matric numbers, then other long numbers.
+        masked = _MATRIC.sub(lambda m: self._token("id", m.group(0)), masked)
+        masked = _LONG_NUMBER.sub(lambda m: self._token("number", m.group(0)), masked)
+        # 3. Name-like runs of capitalised words.
+        return _CAPITALISED_RUN.sub(self._mask_run, masked)
+
+    def _mask_run(self, match: re.Match[str]) -> str:
+        """Replace each stretch of two or more name-like words, by position, so spacing survives."""
+        run = match.group(0)
+        segments: list[list[re.Match[str]]] = [[]]
+        for word in _WORD.finditer(run):
+            base = re.sub(r"['’]s$", "", word.group(0)).lower()
+            if base in _NOT_NAMES or word.group(0) == "Person":
+                segments.append([])
+            else:
+                segments[-1].append(word)
+        out, last = [], 0
+        for segment in segments:
+            if len(segment) < 2:
+                continue
+            start, end = segment[0].start(), segment[-1].end()
+            out.append(run[last:start])
+            out.append(self._token("name", run[start:end]))
+            last = end
+        out.append(run[last:])
+        return "".join(out)
 
     def unmask(self, value: object) -> object:
         """Put the originals back into a string, or into every string inside lists and dicts."""

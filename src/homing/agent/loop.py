@@ -1,24 +1,31 @@
 """The run: sources feed a queue, the pipeline takes from it, the kill switch can cancel both.
 
-S1 builds the skeleton. The pipeline only stores messages so far; later slices add
-screening, sorting, checking and acting inside handle_message().
+For each message the pipeline: stores it once, screens it for injection, and (when
+sorting is on) collects it into a per-group batch. A full batch is sorted by the model,
+and every label is checked by code before it's saved. See docs/03-agent-loop.md.
 """
 
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from homing.agent.sort import BATCH_SIZE, sort_batch
 from homing.audit.killswitch import ensure_not_stopped, wait_for_stop
 from homing.audit.trace import Trace, new_run_id
 from homing.clock import FastClock
 from homing.config import Settings
+from homing.llm.gateway import BudgetExceeded, Gateway, ModelError
+from homing.privacy import Masker
 from homing.records import Message
 from homing.sources.replay import feed, load_messages
 from homing.store.repo import Store
+from homing.verify.injection import screen
+from homing.verify.labels import check_sorting
 
 
 @dataclass(frozen=True)
@@ -31,17 +38,45 @@ class RunResult:
     already_stored: int
     trace_path: Path
     seconds: float
+    kinds: dict[str, int] = field(default_factory=dict)
+    dropped: dict[str, int] = field(default_factory=dict)
+    flagged: int = 0
 
 
 class Pipeline:
     """What happens to each message. One instance per run."""
 
-    def __init__(self, store: Store, trace: Trace, clock: FastClock) -> None:
+    def __init__(
+        self,
+        store: Store,
+        trace: Trace,
+        clock: FastClock,
+        *,
+        gateway: Gateway | None = None,
+        sort_model: str = "",
+        sort_since: datetime | None = None,
+        tz: ZoneInfo | None = None,
+        known_courses: frozenset[str] = frozenset(),
+    ) -> None:
         self.store = store
         self.trace = trace
         self.clock = clock
+        self.gateway = gateway
+        self.sort_model = sort_model
+        self.sort_since = sort_since
+        self.tz = tz or ZoneInfo("UTC")
+        self.known_courses = known_courses
+        self.masker = Masker()
+        self.batches: dict[str, list[Message]] = defaultdict(list)
         self.stored_new = 0
         self.already_stored = 0
+        self.flagged = 0
+        self.kinds: Counter[str] = Counter()
+        self.dropped: Counter[str] = Counter()
+
+    @property
+    def sorting_on(self) -> bool:
+        return self.gateway is not None and self.sort_since is not None
 
     async def handle_message(self, message: Message) -> None:
         is_new = self.store.add_message(message, seen_at=self.clock.now())
@@ -56,10 +91,82 @@ class Pipeline:
             channel=message.channel,
             new=is_new,
         )
+        if message.is_system or message.is_deleted:
+            return
+
+        flags = screen(message.text)
+        if flags:
+            self.flagged += 1
+            self.store.set_flags(message.id, flags)
+            self.trace.emit("screen_flag", "looks like it's addressing an agent", message_id=message.id, flags=flags)
+
+        if self.sorting_on and message.sent_at >= self.sort_since and not self.store.is_sorted(message.id):
+            batch = self.batches[message.channel]
+            batch.append(message)
+            if len(batch) >= BATCH_SIZE:
+                await self.flush(message.channel)
+
+    async def flush(self, channel: str) -> None:
+        batch, self.batches[channel] = self.batches[channel], []
+        if not batch or self.gateway is None:
+            return
+        try:
+            sortings, _ = await sort_batch(
+                self.gateway, batch, model=self.sort_model, tz=self.tz, masker=self.masker
+            )
+        except BudgetExceeded:
+            raise
+        except ModelError as error:
+            # One bad batch doesn't stop the run. Its messages stay unsorted and can be retried.
+            self.trace.emit("sort_failed", str(error), channel=channel, messages=[m.id for m in batch])
+            return
+
+        for message, sorting in zip(batch, sortings):
+            checked = check_sorting(sorting, message, tz=self.tz, known_courses=self.known_courses)
+            fields = {
+                "due_text": sorting.due_text,
+                "due_at": checked.due_at.isoformat() if checked.due_at else None,
+                "due_has_time": checked.due_has_time,
+                "basis": sorting.basis,
+                "direction": sorting.direction,
+                "model_quote": sorting.quote,
+                "notes": checked.notes,
+            }
+            self.store.save_sorting(
+                message_id=message.id,
+                kind=sorting.kind or "unsorted",
+                course=checked.course,
+                quote=checked.quote,
+                fields=fields,
+                model=sorting.model,
+                verified=checked.verified,
+                dropped_reason=checked.dropped_reason,
+            )
+            if checked.verified:
+                self.kinds[sorting.kind] += 1
+                summary = sorting.kind + (f" · {checked.course}" if checked.course else "")
+                if checked.due_at:
+                    summary += f" · due {checked.due_at:%a %d %b %H:%M}"
+            else:
+                self.dropped[checked.dropped_reason] += 1
+                summary = f"dropped: {checked.dropped_reason}"
+            self.trace.emit(
+                "sorting",
+                summary,
+                message_id=message.id,
+                kind=sorting.kind,
+                course=checked.course,
+                verified=checked.verified,
+                reason=checked.dropped_reason,
+                due_at=fields["due_at"],
+                notes=checked.notes,
+            )
 
     async def run(self, queue: asyncio.Queue[Message | None]) -> None:
         while (message := await queue.get()) is not None:
             await self.handle_message(message)
+        for channel in list(self.batches):
+            await self.flush(channel)
 
 
 async def run_replay(
@@ -69,9 +176,11 @@ async def run_replay(
     speed: float = 0.0,
     max_gap_hours: float = 12.0,
     day_first: bool | None = None,
+    sort_since: datetime | None = None,
 ) -> RunResult:
     ensure_not_stopped(settings.stop_file)
-    messages = load_messages(paths, tz=ZoneInfo(settings.timezone), day_first=day_first)
+    tz = ZoneInfo(settings.timezone)
+    messages = load_messages(paths, tz=tz, day_first=day_first)
     started_wall = datetime.now(UTC)
     start = messages[0].sent_at - timedelta(minutes=1) if messages else started_wall
     clock = FastClock(start, speed)
@@ -80,6 +189,16 @@ async def run_replay(
     trace_path = settings.traces_dir / f"{run_id}.jsonl"
     store = Store.open(settings.db_path)
     trace = Trace(trace_path, run_id, clock)
+    gateway = None
+    if sort_since is not None:
+        gateway = Gateway(
+            base_url=settings.model_base_url,
+            api_key=settings.model_api_key,
+            store=store,
+            trace=trace,
+            run_id=run_id,
+            token_budget=settings.token_budget,
+        )
     store.start_run(run_id, started_wall, trace_path)
     trace.emit(
         "run_started",
@@ -87,9 +206,13 @@ async def run_replay(
         mode="replay",
         speed=speed,
         exports=[Path(p).name for p in paths],
+        sort_since=sort_since.isoformat() if sort_since else None,
+        sort_model=settings.model_sort if sort_since else None,
     )
 
-    pipeline = Pipeline(store, trace, clock)
+    pipeline = Pipeline(
+        store, trace, clock, gateway=gateway, sort_model=settings.model_sort, sort_since=sort_since, tz=tz
+    )
     queue: asyncio.Queue[Message | None] = asyncio.Queue(maxsize=500)
     feeder = asyncio.create_task(
         feed(messages, queue, clock, max_gap=timedelta(hours=max_gap_hours)), name="feed"
@@ -102,18 +225,25 @@ async def run_replay(
         done, _ = await asyncio.wait({worker, stopper}, return_when=asyncio.FIRST_COMPLETED)
         if stopper in done:
             status, reason = "stopped", stopper.result()
+        elif isinstance(worker.exception(), BudgetExceeded):
+            status, reason = "stopped", f"token budget: {worker.exception()}"
         elif worker.exception() is not None:
             status, reason = "failed", repr(worker.exception())
     finally:
-        # Cancel, don't finish: whatever was pending is dropped.
+        # Cancel, don't finish: whatever was pending, including a model call, is dropped.
         for task in (feeder, worker, stopper):
             task.cancel()
         await asyncio.gather(feeder, worker, stopper, return_exceptions=True)
+        if gateway is not None:
+            await gateway.aclose()
         trace.emit(
             "run_stopped" if status == "stopped" else f"run_{status}",
             reason,
             stored_new=pipeline.stored_new,
             already_stored=pipeline.already_stored,
+            kinds=dict(pipeline.kinds),
+            dropped=dict(pipeline.dropped),
+            flagged=pipeline.flagged,
         )
         ended_wall = datetime.now(UTC)
         store.end_run(run_id, ended_wall, status, reason)
@@ -129,4 +259,7 @@ async def run_replay(
         already_stored=pipeline.already_stored,
         trace_path=trace_path,
         seconds=(ended_wall - started_wall).total_seconds(),
+        kinds=dict(pipeline.kinds),
+        dropped=dict(pipeline.dropped),
+        flagged=pipeline.flagged,
     )

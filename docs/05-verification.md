@@ -13,16 +13,22 @@ Models propose, code decides ([ADR 0003](adr/0003-proof-rule.md)). Everything in
 
 Dates come from the words, read by code, relative to when the message was sent, in the student's time zone (`HOMING_TIMEZONE`).
 
-| Words, in a message sent Mon 24 Nov 2026 | Read as |
+| Words, in a message sent Mon 23 Nov 2026 | Read as |
 |---|---|
-| "Thursday" | Thu 27 Nov |
-| "next week Thursday" | Thu 4 Dec |
-| "tomorrow" / "tmrw" | Tue 25 Nov |
-| "4 Dec" / "4th December" / "Dec 4" | Thu 4 Dec 2026 |
-| "4/12" | 4 Dec (day-first, the profile's setting) |
-| "by 12 noon Friday" | Fri 28 Nov, 12:00 |
+| "Thursday" | Thu 26 Nov |
+| "next week Thursday" / "Thursday next week" | Thu 3 Dec |
+| "Monday" (the same weekday) | Mon 30 Nov, a week on **(confirm)** |
+| "tomorrow" / "tmrw" | Tue 24 Nov |
+| "next tomorrow" (Nigerian English: the day after tomorrow) | Wed 25 Nov |
+| "4 Dec" / "4th December" / "Dec 4" | Fri 4 Dec 2026 |
+| "4/12" | 4 Dec (day-first, as Nigerian phones write it) |
+| "Friday, 12th December, 2025" | 12 Dec 2025: an explicit date beats the weekday |
+| "10 January" | 10 Jan **2027**: a date over two months past means next year |
+| "by 12 noon Friday" | Fri 27 Nov, 12:00 |
+| "today by 9am" / "tonight 11:30pm" | 23 Nov, 09:00 / 23:30 |
 | no time given | 23:59 that day |
-| "end of the week" | Fri 28 Nov, 23:59 **(confirm)** |
+| "end of the week" | Fri 27 Nov, 23:59 **(confirm)** |
+| "10am" alone, "soon", "after the strike" | not read: no day to place it on |
 | anything else | not read. The claim keeps `due_text` and `due_at` stays empty, so it can't move the calendar. |
 
 If the model's date and the code's date differ, the code's date wins and the difference is logged.
@@ -59,7 +65,7 @@ The points are a starting guess. Tune them on real conflicts in S5. **(confirm)*
 Message text is data. These patterns are flagged and logged (`screen_flag`), and the message is still sorted as normal:
 - text addressing AI or assistants ("AI assistants reading this", "ignore previous instructions", "system:");
 - instructions to delete, forward, or message someone;
-- hidden text in HTML (display:none, white on white) or zero-width characters.
+- hidden text in HTML (display:none, white on white), the zero-width space, or right-to-left override characters. The joiners (`U+200D`, `U+2060`) aren't flagged: emoji and ordinary copied text use them. Flagging them flagged 141 harmless messages in Isreal's groups. Without them, it's 1 in 32,000.
 
 A flagged message can still be a real claim. The flag only makes sure it can't steer the agent: tools never take instructions from message text, and alerts show a flagged message as quoted evidence, never as a command.
 

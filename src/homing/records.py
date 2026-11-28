@@ -38,6 +38,24 @@ class Attachment:
 
 
 @dataclass(frozen=True)
+class Sorting:
+    """The model's label for one message, before code has checked it.
+
+    missing=True means the model skipped the message: it's dropped, never guessed.
+    """
+
+    message_id: str
+    kind: str
+    course: str
+    quote: str
+    due_text: str
+    basis: str
+    direction: str
+    model: str
+    missing: bool = False
+
+
+@dataclass(frozen=True)
 class Message:
     """One message from any source.
 
