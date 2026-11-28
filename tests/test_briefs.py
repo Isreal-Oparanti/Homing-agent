@@ -44,22 +44,29 @@ def test_upcoming_slots_follow_the_timetable():
 
 def test_morning_brief(tmp_path):
     text = morning(seeded(tmp_path), MONDAY_MORNING, LAGOS)
-    assert text.startswith("Good morning. Monday 30 November.")
-    assert "- CSC 505 10:00-12:00 at HSLT B" in text
-    assert "- CSC 505 assignment 1: Tue 01 Dec 10:00 (not settled yet: plan for this date)" in text
-    assert "CSC505 Week 6.pdf (CSC 505)" in text
+    assert text.startswith("☀️ <b>Morning! Here's your Monday, 30 Nov</b>")
+    assert "• <b>10am</b> CSC 505 · HSLT B" in text
+    assert "• <b>Tue 1 Dec, 10am (tomorrow)</b> · CSC 505 Assignment 1 ⚠️ <i>not settled: plan for this</i>" in text
+    assert "• CSC505 Week 6.pdf (CSC 505)" in text
 
 
 def test_before_class_brief(tmp_path):
     text = before_class(seeded(tmp_path), TIMETABLE[0], MONDAY_MORNING.replace(hour=9), LAGOS)
-    assert text.startswith("CSC 505 in about an hour: 10:00-12:00 at HSLT B.")
-    assert "assignment 1" in text and "CSC505 Week 6.pdf" in text
+    assert text.startswith("⏰ <b>CSC 505 in an hour</b>\n10am–12pm · HSLT B")
+    assert "Assignment 1" in text and "<b>Latest notes:</b> CSC505 Week 6.pdf" in text
 
 
 def test_friday_brief(tmp_path):
     text = friday(seeded(tmp_path), datetime(2026, 11, 27, 18, 0, tzinfo=LAGOS), LAGOS)
-    assert text.startswith("Your week ahead (Mon 30 Nov to Fri 04 Dec):")
-    assert "Mon: CSC 505 10:00 at HSLT B" in text and "Thu: CPE 517 08:00 at Step B" in text
+    assert text.startswith("🗓️ <b>Your week ahead</b> (30 Nov – 4 Dec)")
+    assert "<b>Mon</b>  CSC 505 10am · HSLT B" in text and "<b>Thu</b>  CPE 517 8am · Step B" in text
+    assert text.endswith("Have a good weekend 👋")
+
+
+def test_nothing_due_and_no_classes_read_kindly(tmp_path):
+    store = Store.open(tmp_path / "homing.db")
+    text = morning(store, MONDAY_MORNING, LAGOS)
+    assert "No classes today. Enjoy the breather" in text and "Nothing due this week that I know of" in text
 
 
 def test_briefs_go_out_in_order_on_a_fast_clock(tmp_path):
@@ -85,7 +92,8 @@ def test_briefs_go_out_in_order_on_a_fast_clock(tmp_path):
     asyncio.run(go())
     assert len(shown) == 2
     assert "(morning)" in shown[0] and "Mon 30 Nov 07:0" in shown[0]
-    assert "(before_class)" in shown[1] and "CSC 505 in about an hour" in shown[1]
+    assert "(before_class)" in shown[1] and "CSC 505 in an hour" in shown[1]
+    assert "<b>" not in shown[1]  # the terminal gets plain text
 
 
 def test_a_brief_missed_by_a_jump_is_skipped_not_sent_late(tmp_path):

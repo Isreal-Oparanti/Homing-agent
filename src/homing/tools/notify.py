@@ -11,6 +11,7 @@ from datetime import tzinfo
 
 import httpx
 
+from homing.agent.messages import to_plain
 from homing.audit.trace import Trace
 from homing.clock import Clock
 from homing.sources.telegram import TelegramClient, TelegramError
@@ -59,13 +60,17 @@ class Notifier:
             self._emit("guard_blocked", blocked.reason, kind=kind)
             return False
         sent = None
+        html = True
         for attempt in (1, 2):
             try:
-                sent = await self.client.send_message(target, text)
+                sent = await self.client.send_message(target, text if html else to_plain(text), html=html)
                 break
             except (TelegramError, httpx.HTTPError) as error:
                 # A Telegram hiccup must not stop the agent: retry once, then record and move on.
-                self._emit("delivery_failed", f"{kind} not delivered: {type(error).__name__}", kind=kind, attempt=attempt)
+                # If Telegram rejected the formatting itself, the retry goes as plain text.
+                self._emit("delivery_failed", f"{kind} not delivered: {str(error)[:120]}", kind=kind, attempt=attempt)
+                if "parse" in str(error).lower() or "entit" in str(error).lower():
+                    html = False
                 if attempt == 1:
                     await asyncio.sleep(2)
         if sent is None:
@@ -109,7 +114,7 @@ class ConsoleNotifier:
                     self.trace.emit("guard_blocked", "Today's alert cap is reached.", tool="notify.send")
                 return False
         stamp = self.clock.now().astimezone(self.tz).strftime("%a %d %b %H:%M")
-        self.out(f"\n[{stamp}] to the student ({kind}):\n{text}\n")
+        self.out(f"\n[{stamp}] to the student ({kind}):\n{to_plain(text)}\n")
         self.store.add_delivery(kind=kind, sent_at=self.clock.now(), text=text, telegram_message_id="", run_id=self.run_id)
         if self.trace is not None:
             self.trace.emit("delivery", f"{kind} shown in the terminal", tool="notify.send", kind=kind)

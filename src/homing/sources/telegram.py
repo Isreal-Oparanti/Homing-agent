@@ -56,8 +56,11 @@ class TelegramClient:
             params["offset"] = offset
         return await self._call("getUpdates", **params)
 
-    async def send_message(self, chat_id: int | str, text: str) -> dict[str, Any]:
-        return await self._call("sendMessage", chat_id=chat_id, text=text[:4096], disable_web_page_preview=True)
+    async def send_message(self, chat_id: int | str, text: str, *, html: bool = True) -> dict[str, Any]:
+        params: dict[str, Any] = {"chat_id": chat_id, "text": text[:4096], "disable_web_page_preview": True}
+        if html:
+            params["parse_mode"] = "HTML"
+        return await self._call("sendMessage", **params)
 
     async def download(self, file_id: str, destination: Path) -> Path:
         info = await self._call("getFile", file_id=file_id)

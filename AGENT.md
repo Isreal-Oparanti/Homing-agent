@@ -41,6 +41,7 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `sources/telegram.py` · `agent/live.py` | Live group messages and files; `homing run` with `/stop` and `/status` | built |
 | `agent/alerts.py` · `tools/notify.py` | What can't wait; messages only to the student (Telegram, or the terminal for judges) | built |
 | `agent/briefs.py` | Morning, before-class and Friday briefs, on the agent's clock; `/brief` | built |
+| `agent/messages.py` | Every message the student reads: short, friendly, bold where it matters, evidence quoted, sent as Telegram HTML | built |
 | `sources/drop_folder.py` | Emails, web pages (hidden parts kept apart), PDFs, notes, data files, transcripts split into speaker turns; `homing drop` | built |
 | `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | planned |
 | `tools/library.py` | Files study materials under their course, keeps each once, recognises new versions | built |

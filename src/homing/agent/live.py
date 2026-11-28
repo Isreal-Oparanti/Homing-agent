@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from homing.agent import messages
 from homing.agent.alerts import alert_if_needed
 from homing.agent.briefs import morning, run_briefs
 from homing.agent.deadlines import Change, DeadlineBook
@@ -29,13 +30,6 @@ from homing.tools.calendar import Calendar
 from homing.tools.library import Library, course_from_name
 from homing.tools.notify import Notifier
 from homing.verify.policy import GuardBlocked
-
-GREETING = (
-    "Hi, I'm Homing. I read your class groups and keep each course in order: notes, deadlines "
-    "and what matters. I'll only message you when something needs you, and in your briefs. "
-    "Send /status any time, or /stop to stop me at once."
-)
-
 
 class SetupNeeded(Exception):
     pass
@@ -102,12 +96,13 @@ async def run_live(
         if command == "/stop":
             request_stop(settings.stop_file, "/stop from the student on Telegram")
         elif command == "/start":
-            await notifier.send(GREETING, kind="reply")
+            await notifier.send(messages.GREETING, kind="reply")
         elif command == "/status":
             await notifier.send(
-                f"Running since {started.astimezone(tz):%a %H:%M}. This run: {pipeline.stored_new} new "
-                f"messages, {sum(pipeline.kinds.values())} sorted, {pipeline.decisions} deadline changes. "
-                f"Keeping {store.count('deadlines')} deadlines and {store.count('materials')} files.",
+                messages.status(
+                    started, tz, pipeline.stored_new, sum(pipeline.kinds.values()), pipeline.decisions,
+                    store.count("deadlines"), store.count("materials"),
+                ),
                 kind="reply",
             )
         elif command == "/brief":
@@ -189,7 +184,7 @@ async def run_live(
         )
         if status == "stopped":
             try:
-                await notifier.send("Stopped. Nothing else will run until `homing stop --clear`.", kind="reply")
+                await notifier.send(messages.STOPPED, kind="reply")
             except (httpx.HTTPError, TelegramError):
                 pass
         await gateway.aclose()

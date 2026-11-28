@@ -140,10 +140,13 @@ def test_live_run_alerts_the_student_answers_status_and_stops(tmp_path):
     assert result.status == "stopped" and "/stop" in result.reason
     texts = [m["text"] for m in sent]
     assert all(str(m["chat_id"]) == STUDENT for m in sent)  # nobody else, ever
-    assert any(t.startswith("Running since") for t in texts)  # /status
-    alert = next(t for t in texts if "CSC 505 test" in t)
-    assert "due" in alert and "Why now: new, and due soon" in alert
-    assert texts[-1].startswith("Stopped.")
+    assert any(t.startswith("📊 <b>Here's where I am</b>") for t in texts)  # /status
+    alert = next(t for t in texts if "New: CSC 505 Test" in t)
+    assert alert.startswith("📌 <b>New: CSC 505 Test</b>\nDue <b>")
+    assert "(tomorrow)" in alert and "<blockquote>CSC 505 test holds tomorrow 10am</blockquote>" in alert
+    assert "On your calendar ✅" in alert and "weight" not in alert
+    assert all(m.get("parse_mode") == "HTML" for m in sent)
+    assert texts[-1].startswith("🛑 <b>Stopped.</b>")
     types = [e["type"] for e in read_trace(result.trace_path)]
     assert "student_command" in types and "delivery" in types
     # The stop is traced first, then the "Stopped." reply is sent and traced.

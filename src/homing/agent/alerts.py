@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from homing.agent import messages
 from homing.agent.deadlines import Change
-from homing.agent.judge import explain
 
 ALERT_WINDOW = timedelta(days=7)
 
@@ -19,9 +19,16 @@ async def alert_if_needed(change: Change, store, notifier, clock, tz) -> bool:
     reason = why_alert(change, clock.now())
     if reason is None:
         return False
-    deadline = store.deadline(change.deadline_id)
-    text = explain(deadline, store.claims_for(change.deadline_id), tz)
-    return await notifier.send(f"{text}\n\n(Why now: {reason}.)", kind="alert")
+    text = messages.alert(
+        reason,
+        store.deadline(change.deadline_id),
+        store.claims_for(change.deadline_id),
+        tz,
+        clock.now(),
+        before_planning=change.before_planning,
+        reps=store.get_profile("reps", []),
+    )
+    return await notifier.send(text, kind="alert")
 
 
 def why_alert(change: Change, now: datetime) -> str | None:
