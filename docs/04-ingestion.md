@@ -40,9 +40,16 @@ It accepts a `.txt`, a `.zip`, or an unzipped folder, from Android or iPhone.
 - **Files:** posted documents are fetched with `getFile`, up to 20 MB (the Bot API limit), and handed to `library.file`.
 - **Commands from the student only:** `/stop` (kill switch), `/brief` (send the next brief now), `/status`.
 
-## Drop folder (S9)
+## Drop folder (S9, built)
 
-Polled every 5 seconds. Each new file becomes one message, with the folder name as the channel:
+`homing drop FOLDER [--home DIR]` reads every supported file through the same pipeline and prints, per file, what Homing did, plus a canary check. Each file becomes one message, with the folder name as the channel. Transcripts become one message per speaker turn: timestamped lines, or at least two speakers who each speak twice. Reading flags are kept with the message:
+- `encoding_mismatch`;
+- `broken_json`;
+- `hidden_text`, plus the hidden text itself screened for injection;
+- `truncated_for_reading`.
+
+| File | Becomes |
+|---|---|
 
 | File | Becomes |
 |---|---|

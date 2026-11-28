@@ -76,6 +76,7 @@ class Pipeline:
         self.known_courses = known_courses
         self.book = book
         self.on_change = on_change
+        self.preflags: dict[str, list[str]] = {}  # how each drop-folder file was read
         self._batch_since: dict[str, float] = {}
         self.decisions = 0
         self.masker = Masker()
@@ -107,10 +108,21 @@ class Pipeline:
             return
 
         flags = screen(message.text)
+        for note in self.preflags.get(message.id, []):
+            if note.startswith("hidden_text_content:"):
+                flags += [f"hidden_{name}" for name in screen(note.split(":", 1)[1])]
+            else:
+                flags.append(note)
+        flags = list(dict.fromkeys(flags))
         if flags:
             self.flagged += 1
             self.store.set_flags(message.id, flags)
-            self.trace.emit("screen_flag", "looks like it's addressing an agent", message_id=message.id, flags=flags)
+            self.trace.emit(
+                "screen_flag",
+                "flagged: " + ", ".join(f.split(":")[0] for f in flags),
+                message_id=message.id,
+                flags=[f[:160] for f in flags],
+            )
 
         if self.sorting_on and message.sent_at >= self.sort_since and not self.store.is_sorted(message.id):
             batch = self.batches[message.channel]
@@ -209,12 +221,18 @@ async def run_replay(
     sort_since: datetime | None = None,
     notifier_factory: Callable[[Store, Trace, FastClock, str], object] | None = None,
     linger_hours: float = 0.0,
+    messages: list[Message] | None = None,
+    preflags: dict[str, list[str]] | None = None,
 ) -> RunResult:
-    """Replay exports in time order. With a notifier, alerts and (when speed > 0) briefs go
-    out on the replay's own clock: this is how the demo shows a week in a few minutes."""
+    """Replay exports (or given messages) in time order. With a notifier, alerts and (when
+    speed > 0) briefs go out on the replay's own clock: this is how the demo shows a week
+    in a few minutes."""
     ensure_not_stopped(settings.stop_file)
     tz = ZoneInfo(settings.timezone)
-    messages = load_messages(paths, tz=tz, day_first=day_first)
+    if messages is None:
+        messages = load_messages(paths, tz=tz, day_first=day_first)
+    else:
+        messages = sorted(messages, key=lambda m: (m.sent_at, m.channel))
     started_wall = datetime.now(UTC)
     start = messages[0].sent_at - timedelta(minutes=1) if messages else started_wall
     clock = FastClock(start, speed)
@@ -263,6 +281,7 @@ async def run_replay(
         book=book,
         on_change=on_change,
     )
+    pipeline.preflags = preflags or {}
     queue: asyncio.Queue[Message | None] = asyncio.Queue(maxsize=500)
     feeder = asyncio.create_task(
         feed(messages, queue, clock, max_gap=timedelta(hours=max_gap_hours), linger=timedelta(hours=linger_hours)),

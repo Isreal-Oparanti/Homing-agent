@@ -125,13 +125,34 @@ def _clock(text: str) -> time | None:
     return None
 
 
+_ORDINALS = {
+    "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7,
+    "eighth": 8, "ninth": 9, "tenth": 10, "eleventh": 11, "twelfth": 12, "thirteenth": 13,
+    "fourteenth": 14, "fifteenth": 15, "sixteenth": 16, "seventeenth": 17, "eighteenth": 18,
+    "nineteenth": 19, "twentieth": 20, "thirtieth": 30,
+}
+_ORDINAL_WORDS = re.compile(
+    r"\b(?:(twenty|thirty)[\s-])?(" + "|".join(sorted(_ORDINALS, key=len, reverse=True)) + r")\b"
+)
+
+
+def _ordinals_to_digits(text: str) -> str:
+    """'the fourth of december' -> 'the 4th of december'; 'twenty-first' -> '21st'."""
+
+    def replace(match: re.Match[str]) -> str:
+        tens = {"twenty": 20, "thirty": 30}.get(match.group(1) or "", 0)
+        return f"{tens + _ORDINALS[match.group(2)]}th"
+
+    return _ORDINAL_WORDS.sub(replace, text)
+
+
 def parse_due(words: str, sent_at: datetime, tz: tzinfo) -> ParsedDate | None:
     """Turn due words into a moment, relative to when the message was sent.
 
-    An explicit date ("12th December, 2025") beats a weekday next to it. With no time
-    given, the deadline is the end of that day (23:59).
+    An explicit date ("12th December, 2025", "the seventh of December") beats a weekday
+    next to it. With no time given, the deadline is the end of that day (23:59).
     """
-    text = words.lower()
+    text = _ordinals_to_digits(words.lower())
     base = sent_at.astimezone(tz).date()
     day = _explicit_day(text, base) or _relative_day(text, base)
     if day is None:

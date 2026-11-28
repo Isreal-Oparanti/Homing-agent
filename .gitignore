@@ -11,6 +11,7 @@ build/
 
 # Real chat exports and anything made from them never go in the repo
 /.homing/
+/.homing-*/
 /data/
 /private/
 /out/

@@ -214,6 +214,15 @@ class Store:
             params,
         ).fetchall()
 
+    def deadlines_in_channel(self, channel: str) -> list[sqlite3.Row]:
+        """Every deadline discussed in a group, newest discussion first."""
+        return self._conn.execute(
+            "SELECT d.*, MAX(m.sent_at) AS last_claim_at FROM deadlines d "
+            "JOIN claims c ON c.deadline_id = d.id JOIN messages m ON m.id = c.message_id "
+            "WHERE m.channel = ? GROUP BY d.id ORDER BY last_claim_at DESC",
+            (channel,),
+        ).fetchall()
+
     def recent_deadline_in_channel(self, item: str, channel: str, since: datetime) -> sqlite3.Row | None:
         """The deadline for this kind of work most recently discussed in this group since a time."""
         return self._conn.execute(

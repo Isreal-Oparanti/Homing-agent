@@ -106,6 +106,17 @@ def test_the_same_work_weeks_later_is_a_new_deadline(tmp_path):
     assert sorted(len(store.claims_for(d["id"])) for d in logbooks) == [1, 2]
 
 
+def test_a_reply_with_no_course_or_work_joins_the_deadline_being_discussed(tmp_path):
+    store, book, _, _ = setup(tmp_path)
+    post(store, book, "e1", "Ada Rep", MON, "CSC 505 essay is due Friday", "CSC 505 essay is due Friday", "Friday", "passed_on")
+    message = Message("e2", "test", "CSC 500L", "Tolu", MON.replace(minute=30), "the portal actually closes Monday")
+    store.add_message(message, seen_at=message.sent_at)
+    sorting = Sorting("e2", "change", "", "the portal actually closes Monday", "Monday", "first_hand", "less_work", "m")
+    book.consider(message, sorting, check_sorting(sorting, message, tz=LAGOS))
+    essay = store.find_deadline("CSC 505", "essay")
+    assert len(store.claims_for(essay["id"])) == 2
+
+
 def test_the_same_message_is_one_claim(tmp_path):
     store, book, _, _ = setup(tmp_path)
     post(store, book, "m1", "Ada Rep", MON, "CSC 505 test holds Thursday", "CSC 505 test holds Thursday", "Thursday", "passed_on")

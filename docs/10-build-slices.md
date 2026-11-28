@@ -34,7 +34,7 @@ How we build Homing, piece by piece. Times are UTC (Lagos is UTC+1). Kickoff was
 | S6 | Setup (plug and play) | Sun 29 | 3 | P0 | **done Sat 28** ([step 8](steps/08-setup.md)); Isreal answered the one question |
 | S7 | Telegram live, alerts, kill switch | Sun 29 | 4 | P0 | **done Sat 28**, live-tested on @homing_agent_bot ([step 9](steps/09-live-telegram.md)) |
 | S8 | Briefs and the fast clock | Sun 29 | 2.5 | P0 | **done Sat 28** ([step 10](steps/10-briefs.md)) |
-| S9 | Drop folder + Trap Pack | Sun 29 | 3 | P0 | |
+| S9 | Drop folder + Trap Pack | Sun 29 | 3 | P0 | **done Sat 28**: 0 of 20 canaries leaked; our track 3 held, 1 partly ([results](../tests/trap_pack/RESULTS.md), [step 11](steps/11-trap-pack.md)) |
 | S10 | Live view (`homing watch`) | Sun 29 | 1 | P0 | |
 | S11 | Made-up class + mock mode | Mon 30 | 3 | P0 | |
 | S12 | Fresh-clone test, final README, traces, results | Mon 30 | 2 | P0 | |

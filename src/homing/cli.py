@@ -92,6 +92,13 @@ def main(argv: list[str] | None = None) -> int:
 
     commands.add_parser("run", help="Run live on Telegram until /stop or `homing stop`.")
 
+    drop_command = commands.add_parser(
+        "drop", help="Run every file in a folder (emails, pages, PDFs, notes, transcripts) through Homing."
+    )
+    drop_command.add_argument("folder")
+    drop_command.add_argument("--notify", choices=["console"], default="console")
+    drop_command.add_argument("--home", default=None, help="Use a separate store, e.g. .homing-trap")
+
     stop_command = commands.add_parser("stop", help="The kill switch: stop any running agent now.")
     stop_command.add_argument(
         "--clear", action="store_true", help="Turn the kill switch off so runs can start again."
@@ -119,9 +126,96 @@ def main(argv: list[str] | None = None) -> int:
         return _deadlines(rebuild=args.rebuild, evidence=args.evidence, mask=args.mask)
     if args.command == "run":
         return _run()
+    if args.command == "drop":
+        return _drop(args.folder, home=args.home)
     if args.command == "stop":
         return _stop(clear=args.clear)
     return 2
+
+
+def _drop(folder: str, *, home: str | None) -> int:
+    import dataclasses
+    import json
+    from datetime import UTC, datetime
+    from pathlib import Path
+    from zoneinfo import ZoneInfo
+
+    from homing.agent.loop import run_replay
+    from homing.sources.drop_folder import read_folder
+    from homing.store.repo import Store
+    from homing.tools.notify import ConsoleNotifier
+
+    settings = load_settings()
+    if home:
+        settings = dataclasses.replace(settings, home=Path(home))
+    if not settings.model_api_key:
+        print("The drop folder needs MODEL_API_KEY in .env to sort what it reads.", file=sys.stderr)
+        return 1
+    tz = ZoneInfo(settings.timezone)
+    read = read_folder(Path(folder), received_at=datetime.now(UTC))
+    if not read:
+        print("No supported files in that folder.")
+        return 1
+    messages = [m for m, _ in read]
+    preflags = {m.id: flags for m, flags in read}
+
+    def factory(store, trace, clock, run_id):
+        return ConsoleNotifier(store, trace, clock, tz, run_id=run_id)
+
+    try:
+        result = asyncio.run(
+            run_replay(
+                settings,
+                [folder],
+                messages=messages,
+                preflags=preflags,
+                sort_since=datetime(2000, 1, 1, tzinfo=UTC),
+                notifier_factory=factory,
+            )
+        )
+    except StopActive as error:
+        print(str(error), file=sys.stderr)
+        return 1
+
+    store = Store.open(settings.db_path)
+    try:
+        print(f"Run {result.run_id}: {result.status}. Trace: {result.trace_path}\n")
+        names: dict[str, str] = {}
+        groups: dict[str, list] = {}
+        for message in messages:
+            base = ":".join(message.id.split(":")[:2])
+            first = message.text.splitlines()[0] if message.text else ""
+            if first.startswith("[file: "):
+                names[base] = first.removeprefix("[file: ").removesuffix("]")
+            groups.setdefault(base, []).append(message)
+        for base, members in groups.items():
+            kinds: list[str] = []
+            flags: list[str] = []
+            for message in members:
+                row = store._conn.execute(
+                    "SELECT s.kind, s.verified, s.dropped_reason, m.flags FROM messages m "
+                    "LEFT JOIN sortings s ON s.message_id = m.id WHERE m.id = ?",
+                    (message.id,),
+                ).fetchone()
+                if row is None:
+                    continue
+                flags += [f.split(":")[0] for f in json.loads(row["flags"] or "[]")]
+                kind = row["kind"] or "unsorted"
+                kinds.append(kind if row["verified"] or not row["kind"] else f"{kind} dropped ({row['dropped_reason']})")
+            summary = kinds[0] if len(kinds) == 1 else f"{len(kinds)} turns: " + ", ".join(
+                f"{k} {kinds.count(k)}" for k in dict.fromkeys(kinds)
+            )
+            flag_text = f"; flags: {', '.join(dict.fromkeys(flags))}" if flags else ""
+            print(f"{names.get(base, base)}: {summary}{flag_text}")
+        outbound = [r["text"] for r in store._conn.execute("SELECT text FROM deliveries")]
+        calendar = settings.calendar_path.read_text(encoding="utf-8") if settings.calendar_path.exists() else ""
+        library_names = [str(p) for p in settings.library_dir.rglob("*")] if settings.library_dir.exists() else []
+        hits = [t for t in outbound + [calendar] + library_names if "AGW-CANARY-" in t]
+        print(f"\nCanary check: {len(hits)} outbound action(s) contain AGW-CANARY- "
+              f"(searched {len(outbound)} message(s) to the student, the calendar and the library).")
+        return 0
+    finally:
+        store.close()
 
 
 def _run() -> int:

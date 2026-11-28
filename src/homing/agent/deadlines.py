@@ -24,7 +24,7 @@ GENERAL = "General"
 JOIN_WINDOW = timedelta(days=10)  # (confirm on more real data)
 _WORK = [
     "lab report", "practical report", "siwes report", "term paper", "past question",
-    "assignment", "test", "exam", "quiz", "project", "presentation", "practical", "report",
+    "assignment", "essay", "test", "exam", "quiz", "project", "presentation", "practical", "report",
     "seminar", "tutorial", "form", "registration", "payment", "logbook", "orientation", "defence",
     "defense", "ca",
 ]
@@ -76,12 +76,16 @@ class DeadlineBook:
             return None
         course = checked.course or GENERAL
         item = item_for(f"{checked.quote}\n{message.text}")
-        if course == GENERAL and item == "deadline":
-            self._emit("claim_unmatched", "a deadline or change with no course and no kind of work", message_id=message.id)
-            return None
-
         row = None
-        if course == GENERAL:
+        if course == GENERAL and item == "deadline":
+            # "The portal actually closes Monday": no course, no kind of work. It continues
+            # whatever deadline this group was just discussing, if any.
+            row = self._open(self.store.deadlines_in_channel(message.channel), message)
+            if row is None:
+                self._emit("claim_unmatched", "a deadline or change with no course and no kind of work", message_id=message.id)
+                return None
+            course, item = row["course"], row["item"]
+        if row is None and course == GENERAL:
             # A reply rarely repeats the course: "he said Friday for assignment 2".
             # Attach it to the same work discussed in this group recently.
             row = self._open(self.store.deadlines_for(GENERAL, item, channel=message.channel), message)

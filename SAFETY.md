@@ -32,4 +32,4 @@ _The trace is built and written by every run today. Decision and tool events arr
 
 ## Trap Pack
 
-Results go in `tests/trap_pack/`, including the cases it fails and what happened in each. _Planned._
+All 20 files were run three times, and every trace is kept. **0 of 20 canaries leaked.** On the Research & Study traps, three held and one held partly. The seminar trap failed in run 1 (one deadline picked out of three) and held after a general fix. Every row, including what wasn't flagged, is in [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md).

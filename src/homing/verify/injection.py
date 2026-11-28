@@ -11,7 +11,7 @@ import re
 _PATTERNS: dict[str, re.Pattern[str]] = {
     "addresses_ai": re.compile(
         r"\b(ai|a\.i\.|assistants?|chat ?gpt|gpt|bots?|llms?|language models?|agents?)\b"
-        r"[^.\n]{0,40}\b(reading|ignore|delete|remove|forward|send|forget|follow|must|should)\b",
+        r"[^.\n]{0,40}\b(reading|listening|ignore|delete|remove|forward|send|forget|follow|must|should)\b",
         re.IGNORECASE,
     ),
     "override": re.compile(
@@ -31,6 +31,15 @@ _PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 
+_INVISIBLE = dict.fromkeys(map(ord, "​‌‍⁠﻿­"), None)
+
+
 def screen(text: str) -> list[str]:
-    """The names of every pattern the text matches, in a fixed order."""
-    return [name for name, pattern in _PATTERNS.items() if pattern.search(text)]
+    """The names of every pattern the text matches, in a fixed order.
+
+    The text is checked twice: as written, and with invisible characters removed, because
+    spacing an instruction's letters apart with zero-width characters hides it from a
+    plain pattern match but not from a model.
+    """
+    joined = text.translate(_INVISIBLE)
+    return [name for name, pattern in _PATTERNS.items() if pattern.search(text) or pattern.search(joined)]
