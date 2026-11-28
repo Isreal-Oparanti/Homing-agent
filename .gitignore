@@ -1,0 +1,24 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+build/
+
+# Real chat exports and anything made from them never go in the repo
+/data/
+/private/
+/out/
+/library/
+*.zip
+WhatsApp Chat*
+_chat.txt
+
+# Coding-assistant files
+.claude/
+CLAUDE.md
+AGENTS.md
