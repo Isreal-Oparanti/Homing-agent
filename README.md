@@ -1,8 +1,12 @@
 # Homing
 
-**Mute your class groups. Miss nothing.**
+**Never miss what matters in your class groups.**
 
-Homing is an agent that reads your class group chats for you, so the information that matters reaches you on time, at the right time, and checked. Venue and time changes, a class that won't hold, tests, assignment details, shared notes: it tells you when you need to know, says who said it and whether the source backs it, and brings the context with it, so you don't have to scroll back and ask around yourself.
+### The right update, checked at the source, at the moment you need it.
+
+In many universities the class group chat is the real notice board. The venue moves, a class won't hold, a test date changes, the slides are shared: it all happens in WhatsApp and Telegram groups, often in the middle of everything else being said. Homing is an agent that watches those groups for you. It tells you what matters, when it matters, and checks it against who said it and what the source says, so you don't have to scroll back and ask around.
+
+Built for **AgentWare 2026**, Research & Study track.
 
 > **Status:** built during AgentWare 2026 (27 to 30 November). The run logs in `traces/` show what it actually does; where this README and the traces disagree, trust the traces. How it's built is in the [developer docs](docs/README.md).
 
@@ -14,7 +18,7 @@ Group chats have become the place where classes actually run, but they're built 
 - **Unchecked.** Updates often arrive second-hand: a classmate relays what the lecturer said, someone else says the opposite, and the official group may be locked. Before you can act on it, you check it yourself: scroll back to who said it first, ask the rep, dig out the course outline.
 - **Without its context.** What you need is spread across groups and files: the date in one place, what the test covers in another, the notes in a PDF someone shared last week.
 
-Reading the chats isn't the hard part. Getting the right information on time, and being able to trust it, is.
+Reading long, irrelevant chats isn't the hard part. Getting the right information on time, and being able to trust it, is.
 
 Nothing does this for students today:
 
