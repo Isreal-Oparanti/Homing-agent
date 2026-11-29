@@ -82,11 +82,12 @@ uv run homing demo --mock
 uv run pytest
 ```
 
-`homing demo --mock` replays two weeks of a made-up class with no key and no cost, using model answers recorded from a real run. A test has two dates going round. Homing puts together a study kit, then updates it when the rep moves the test. On Sunday evening a classmate says tomorrow's class has moved, and the rep confirms it. Then see what Homing did and why:
+`homing demo --mock` replays three weeks of a made-up class with no key and no cost, using model answers recorded from a real run. A test has two dates going round. Homing puts together a study kit, then updates it when the rep moves the test. On Sunday evening a classmate says tomorrow's class has moved, and the rep confirms it. In week 3 an assignment is set, and its question arrives as a photo with no caption: Homing reads it, links it to the assignment and updates the kit. Then the student asks Homing three questions. Then see what Homing did and why, or ask it yourself:
 
 ```
 uv run homing --home .homing-demo case show 1 --kit
 uv run homing watch traces/demo-week1.jsonl --once
+uv run homing --home .homing-demo ask "When is the CSC 505 test, and is it confirmed?" --mock
 ```
 
 To use it on your own groups:
@@ -107,7 +108,7 @@ uv run homing stats "path/to/WhatsApp Chat with My Class.txt"
 
 - **WhatsApp has no allowed way for a bot to read a group.** The Business API's group feature is capped at 8 people, and unofficial WhatsApp Web clients break WhatsApp's terms. So Homing reads WhatsApp through exports you make yourself, and reads live messages from Telegram groups the bot has been added to. A live WhatsApp path (reading the phone's notifications on Android) comes after the hackathon.
 - **Exports are a snapshot.** WhatsApp only includes media that's already downloaded on your phone, and very long chats are cut to the most recent messages.
-- **It reads text and documents.** Photos of notices and voice notes come later.
+- **It reads text, documents and photos.** A photo's words are read by the model, so code can't check them word for word against the photo: Homing says so, and always sends the photo too. Voice notes come later.
 - **The model is slow,** about 20 seconds a call, so putting a study kit together takes a few minutes. Alerts don't wait for it.
 
 ## Where it comes from
