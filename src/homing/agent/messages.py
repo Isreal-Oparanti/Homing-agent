@@ -294,7 +294,8 @@ def class_update(update, tz: tzinfo, now: datetime, *, reps: Iterable[str] = (),
     if update.official:
         lines.append("✅ From a rep or the official group, so treat it as confirmed.")
     else:
-        lines.append("⚠️ Not from a rep or the official group yet. I'll tell you if one of them confirms it.")
+        lines.append("⚠️ This differs from your timetable, and it's not from a rep or the official group yet. "
+                     "I'll tell you if one of them confirms it.")
     if update.earlier:
         lines += ["", "<b>Said before about this class:</b>"]
         for row in update.earlier[-2:]:

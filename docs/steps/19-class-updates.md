@@ -27,6 +27,22 @@ Said before about this class:
 • "CPE 517 class tomorrow morning has moved to Lab 4" — Tolu Martins
 ```
 
+## The timetable is a source too (Isreal's live test, 29 Nov)
+
+In the first live test, Isreal posted "Your CSC 505 class is tomorrow at 10am". Homing alerted, and said "not from a rep yet, I'll tell you if one confirms it". That was wrong twice over:
+- **It isn't news.** The message only repeats the timetable.
+- **The timetable is already confirmed.** The rep sets Classboard, and it doesn't change on its own.
+
+Now code compares every class update with the timetable (`differs_from_timetable`):
+
+| The message | What Homing does |
+|---|---|
+| Says what the timetable says ("is tomorrow at 10am", "in HSLT B as usual") | Nothing: not news, and not kept. The trace says "says what the timetable says". |
+| Has a change word ("moved", "won't hold", "no lecture", "cancelled", "online") | An alert, if the class is within 36 hours |
+| Names a venue or a start time other than the timetable's ("will be in Hall C", "at 12pm") | An alert, if the class is within 36 hours |
+| …and it's from a rep or the official group | "✅ treat it as confirmed" |
+| …and it isn't | "⚠️ This differs from your timetable, and it's not from a rep or the official group yet" |
+
 > **Principle: the right time is part of the right information.** "Lab 4" at 8:05 the next morning is the same words and no use.
 
 **Limits:**

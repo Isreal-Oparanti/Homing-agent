@@ -36,6 +36,46 @@ class ClassUpdate:
     starts: datetime | None
     earlier: list  # earlier updates about the course, for context
     alert_now: bool
+    matches_timetable: bool = False  # it only repeats what the timetable says: not news
+
+
+# The timetable is itself a source (the rep sets it). A class update is news only when it
+# differs from it: a change word, or a venue or time that isn't the timetable's.
+_CHANGE = re.compile(
+    r"\b(mov(?:ed|ing|e)|chang(?:ed|e|ing)|shift(?:ed)?|relocat\w*|instead|new (?:venue|time)|not (?:hold|holding|come|coming)|"
+    r"won'?t (?:hold|come)|no (?:class|lecture|lab|lectures)|cancel+(?:ed|led)?|postpon\w*|resched\w*|suspend\w*|"
+    r"brought forward|online|virtual|zoom|google meet|absent|not around|isn'?t coming)\b",
+    re.IGNORECASE,
+)
+_NO_CLASS = re.compile(r"\bno\b[^.\n]{0,20}?\b(?:class|classes|lecture|lectures|lab|tutorial)\b", re.IGNORECASE)
+_VENUE = re.compile(r"\b(?:hall|lab|lt|room|theatre|theater|auditorium|hslt|class ?room)\s*[a-z]?\d*[a-z]?\b", re.IGNORECASE)
+_TIME = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(\d{1,2}):(\d{2})\b", re.IGNORECASE)
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def differs_from_timetable(text: str, lesson: dict | None) -> bool:
+    """Does the message say something the timetable doesn't? A change word ("moved", "won't hold",
+    "online"), or a venue or start time other than the timetable's. With no class on the timetable
+    to compare against, anything said about a class counts as news."""
+    if lesson is None or _CHANGE.search(text) or _NO_CLASS.search(text):
+        return True
+    venue = _norm(lesson.get("venue", ""))
+    for match in _VENUE.finditer(text):
+        said = _norm(match.group(0))
+        if said and said not in venue and venue not in said:
+            return True
+    start_h, start_m = (int(x) for x in lesson["start"].split(":"))
+    for match in _TIME.finditer(text):
+        if match.group(1):
+            hour, minute = int(match.group(1)) % 12 + (12 if match.group(3).lower() == "pm" else 0), int(match.group(2) or 0)
+        else:
+            hour, minute = int(match.group(4)), int(match.group(5))
+        if (hour, minute) != (start_h, start_m):
+            return True
+    return False
 
 
 _ABOUT_A_CLASS = re.compile(r"\b(class(es)?|lecture|lab|venue|hall|room|lt\d*|holds?|holding)\b", re.IGNORECASE)
@@ -68,14 +108,18 @@ def consider(store: Store, message: Message, sorting: Sorting, checked: CheckedS
         return None
     course = checked.course
     timetable = store.get_profile("timetable", [])
-    since = since_last_class(timetable, course, message.sent_at, tz)
-    earlier = store.class_updates_for(course, since, before=message.sent_at)
-    store.add_detail(course=course, message_id=message.id, quote=checked.quote, summary="class_update")
+    found = next_class(timetable, course, message.sent_at, tz)
+    lesson, starts = found if found else (None, None)
     people = People.of(store.get_profile("reps", []), store.get_profile("trusted", []))
     officials = set(store.get_profile("official_channels", []))
     official = message.channel in officials or people.is_rep(message.sender)
-    found = next_class(timetable, course, message.sent_at, tz)
-    lesson, starts = found if found else (None, None)
+    if not differs_from_timetable(f"{checked.quote}\n{message.text}", lesson):
+        # "Your CSC 505 class is tomorrow at 10am" repeats the timetable, which the rep set: not news.
+        return ClassUpdate(course, message, checked.quote, official, lesson, starts, [], alert_now=False,
+                           matches_timetable=True)
+    since = since_last_class(timetable, course, message.sent_at, tz)
+    earlier = store.class_updates_for(course, since, before=message.sent_at)
+    store.add_detail(course=course, message_id=message.id, quote=checked.quote, summary="class_update")
     soon = starts is not None and starts - now <= ALERT_WITHIN and starts > now
     fresh = now - message.sent_at <= timedelta(hours=12)  # a replay of old chats doesn't alert about the past
     # Five classmates repeating one rumour is one alert, not five. A rep's word always alerts.

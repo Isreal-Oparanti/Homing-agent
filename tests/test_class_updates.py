@@ -46,7 +46,7 @@ def test_an_update_for_tomorrows_class_alerts_now_and_says_who_backs_it(tmp_path
     assert first.alert_now and not first.official
     text = to_plain(class_update(first, LAGOS, SUNDAY_NIGHT, reps=["Ada Okafor"]))
     assert text.startswith("🏫 CPE 517: class update\nYour next CPE 517 class: Mon 30 Nov, 8am (tomorrow) · Lab 2")
-    assert "⚠️ Not from a rep or the official group yet." in text
+    assert "⚠️ This differs from your timetable, and it's not from a rep or the official group yet." in text
 
     later = SUNDAY_NIGHT + timedelta(minutes=20)
     confirmed = post(store, 2, "Ada Okafor", "Yes, CPE 517 tomorrow is in Lab 4", later, later)
@@ -85,3 +85,23 @@ def test_a_class_that_moved_is_a_class_update_not_a_deadline():
     assert about_a_class(moved, item_for(moved))
     test_moved = "the CSC 505 test has moved to Friday 4 December, same venue, Hall B"
     assert not about_a_class(test_moved, item_for(test_moved))  # a test is a deadline, whatever the venue
+
+
+def test_the_timetable_is_a_source_so_repeating_it_is_not_news():
+    from homing.agent.class_updates import differs_from_timetable
+
+    csc505 = {"day": "Monday", "start": "10:00", "end": "12:00", "course": "CSC 505", "venue": "HSLT B"}
+    assert not differs_from_timetable("Your CSC 505 class is tomorrow at 10am", csc505)  # Isreal's live test, 29 Nov
+    assert not differs_from_timetable("CSC 505 holds tomorrow in HSLT B as usual", csc505)
+    assert differs_from_timetable("CSC 505 class tomorrow has moved to Hall C", csc505)  # a change word
+    assert differs_from_timetable("CSC 505 tomorrow will be in Hall C", csc505)  # another venue
+    assert differs_from_timetable("CSC 505 tomorrow is at 12pm", csc505)  # another time
+    assert differs_from_timetable("No CSC 505 lecture tomorrow", csc505)
+    assert differs_from_timetable("CSC 505 will be online tomorrow", csc505)
+
+
+def test_a_message_that_matches_the_timetable_never_alerts_and_is_not_kept(tmp_path):
+    store = setup_store(tmp_path)
+    same = post(store, 1, "Tolu", "CPE 517 class is tomorrow at 8am", SUNDAY_NIGHT, SUNDAY_NIGHT)
+    assert same.matches_timetable and not same.alert_now
+    assert store.class_updates_for("CPE 517", SUNDAY_NIGHT - timedelta(days=1)) == []

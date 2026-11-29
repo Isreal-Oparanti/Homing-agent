@@ -265,11 +265,14 @@ class Pipeline:
             update = class_updates.consider(self.store, message, routed, checked, self.tz, self.clock.now())
             if update is not None:
                 when = f"{update.starts.astimezone(self.tz):%a %d %b %H:%M}" if update.starts else "no class soon"
+                if update.matches_timetable:
+                    summary = f"{update.course}: says what the timetable says, so not news (next class {when})"
+                else:
+                    summary = (f"{update.course} class update ({'confirmed' if update.official else 'not confirmed'}), "
+                               f"next class {when}: {'alert now' if update.alert_now else 'kept for the brief'}")
                 self.trace.emit(
-                    "class_update",
-                    f"{update.course} class update ({'confirmed' if update.official else 'not confirmed'}), next class "
-                    f"{when}: {'alert now' if update.alert_now else 'kept for the brief'}",
-                    message_id=message.id, course=update.course, official=update.official, alert_now=update.alert_now,
+                    "class_update", summary, message_id=message.id, course=update.course, official=update.official,
+                    alert_now=update.alert_now, matches_timetable=update.matches_timetable,
                 )
                 if update.alert_now and self.on_class_update is not None:
                     await self.on_class_update(update)
