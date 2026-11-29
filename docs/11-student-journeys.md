@@ -1,7 +1,8 @@
 # Student journeys: what Homing must do, written before testing
 
-> **Latest result (29 Nov, evening): 35 of 37 pass, and every Must passes (31 of 31).**
+> **Latest result (29 Nov, night): 47 of 49 pass, and every Must passes (42 of 42).** That includes C10–C21: the assignment question in the words people really use.
 > - **The two fails are F1 and F3** (asking Homing a question). They aren't built, by decision 4: Musts first.
+> - **The harness fakes the model.** Whether the real model tells the question apart from talk about it is checked separately: `uv run python -m tests.journeys.model_check` (results in step 22).
 > - **Not automated yet:** D3, E3, E6 and E7. They aren't in the scorecard, so they don't count as passing.
 > - **Full results**, with every message the student got: [tests/journeys/SCORECARD.md](../tests/journeys/SCORECARD.md).
 > - **Run it yourself:** `uv run python -m tests.journeys.run`.
@@ -80,6 +81,25 @@ How they'll be run:
 | C7 | A test or assignment with nothing to go on | **📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am**, "I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet." "👉 Ask someone in class who has the question." | model reasons, step counts, "send it and I'll try again" | Must | changed, sent once live, not reviewed |
 | C8 | **New information arrives later** for a test or assignment that already has a kit, or got stuck: the question, notes, or a scope ("it covers chapters 2 to 5") | The kit **wakes up by itself**, reads the new thing, updates, and sends one line: "🔄 Your CSC 515 Assignment 3 kit is updated: the question is in", with the kit | silence; a kit that never changes | Must | **not built** (kits only re-run when the date changes) |
 | C9 | The date moves | The "moved" alert, and one updated kit | two kits | Must | tests only (demo) |
+
+### C, part 2: the question in the words people really use (added 29 Nov, evening)
+
+After C2–C4 passed, 15 realistic wordings were run through the code, and only 7 were caught: it needed the course code, the work's name and a verb from a fixed list. These journeys use the wordings that failed. A person would know from context, so Homing has to as well. In each one, the rep has just posted "CSC 515 assignment 3 is due Friday by 10am" in Class Chat.
+
+| # | What happens next | What the student should get | Must never | Priority |
+|---|---|---|---|---|
+| C10 | "Assignment: Discuss the causes of deadlock" (no course code) | **📝 The CSC 515 Assignment 3 question is out**, with the words quoted | silence | Must |
+| C11 | "Here's the question for the assignment: explain round robin scheduling" | The same | silence | Must |
+| C12 | "This is the CSC 515 assignment o 👇 read chapter 4 and summarise it" | The same | silence | Must |
+| C13 | "Q1. Define deadlock. Q2. State the four Coffman conditions" (names nothing) | The same | silence | Must |
+| C14 | A photo, captioned "assignment question 👇" | The same, with the photo sent | silence | Must |
+| C15 | A photo with no caption, a minute later | **📝 Might be the CSC 515 Assignment 3 question**: who posted it, where and when, that it came right after the talk about Assignment 3, and the photo itself. It's not added to the kit, because it isn't known yet. | silence; claiming it *is* the question | Must |
+| C16 | A file named "CSC515_Assignment3.pdf", no caption | **📝 The CSC 515 Assignment 3 question is out**, with the file sent | silence | Must |
+| C17 | A photo with no caption, sent as a **reply** to the rep's due-date message | **📝 The CSC 515 Assignment 3 question is out**, with the photo sent | "might be" (a reply makes it clear) | Must |
+| C18 | "Pls who has the CSC 515 assignment question?" | Nothing: that's someone asking for it | "the question is out" | Must |
+| C19 | A photo with no caption, when no assignment was being discussed | Nothing about an assignment | "might be the question" | Must |
+| C20 | In **CSC 515 Group**: "Assignment: Discuss the causes of deadlock" | **📝 The CSC 515 Assignment 3 question is out**: the group is CSC 515's | silence | Should |
+| C21 | "CSC 515 assignment, somebody explain it to me abeg" | Nothing: it names the work and says "explain", but it's talk about it | "the question is out" | Must |
 
 ## D. Briefs
 

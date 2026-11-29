@@ -196,6 +196,18 @@ class DeadlinesStore:
             (kind, iso(sent_at), text, telegram_message_id, run_id),
         )
 
+    def deadlines_claimed_by(self, message_id: str) -> list[int]:
+        """The deadlines this message is a claim for (its due date, a change…)."""
+        return [row[0] for row in self._conn.execute(
+            "SELECT DISTINCT deadline_id FROM claims WHERE message_id = ?", (message_id,))]
+
+    def deadlines_discussed_in(self, channel: str, since: datetime, before: datetime) -> list[int]:
+        """Deadlines that had a claim posted in this group in the window, most recently discussed first."""
+        return [row[0] for row in self._conn.execute(
+            "SELECT c.deadline_id, MAX(m.sent_at) AS last FROM claims c JOIN messages m ON m.id = c.message_id "
+            "WHERE m.channel = ? AND m.sent_at >= ? AND m.sent_at < ? GROUP BY c.deadline_id ORDER BY last DESC",
+            (channel, iso(since), iso(before)))]
+
     def details_with(self, summary: str) -> list[sqlite3.Row]:
         return self._conn.execute("SELECT * FROM details WHERE summary = ? ORDER BY id", (summary,)).fetchall()
 

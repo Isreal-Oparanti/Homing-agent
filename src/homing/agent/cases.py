@@ -215,7 +215,10 @@ class CaseRunner:
             has_notes = bool(self.store.latest_materials(deadline["course"], limit=1))
             text = replies.case_stuck(name, self._due(deadline), deadline["item"], deadline["course"], has_notes)
             # A re-run that still found nothing isn't news, even if the date moved: the "moved" alert said that (C9).
-            if not any(_undated(sent) == _undated(text) for sent in self.store.delivery_texts()):
+            # And once the question has arrived for this work, "I couldn't find the question" would contradict
+            # the message the student just got (the kit simply hadn't seen it yet; it runs again with it).
+            arrived = bool(self.store.details_with(f"work:{deadline['id']}"))
+            if not arrived and not any(_undated(sent) == _undated(text) for sent in self.store.delivery_texts()):
                 await self.notifier.send(text, kind="kit")
         return CaseResult(case_id, status, len(history), tokens, None, reason)
 

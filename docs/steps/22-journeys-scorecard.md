@@ -54,3 +54,32 @@ Passing isn't enough, so every passing message was read the way a student would 
 Also checked: 208 unit tests pass, and `homing demo --mock` replays all 33 recorded answers with the same messages as before. Assignment questions arriving are handled in live runs only, so replays and the demo are unchanged.
 
 > **Principle: done means the journeys pass on the real path.** Green unit tests and a polished demo had hidden a crash that a single shared file could trigger.
+
+## Part 2: the question in the words people really use
+
+Isreal asked: "so I have to mention it in a certain way for it to know?" Yes. 15 realistic wordings were run through the code, and only 7 were caught. It needed the course code, the name of the work, and a verb from a fixed list. C2–C4 had passed because the journeys used tidy wordings, which was the same trap again.
+
+**The journeys came first.** C10–C21 use the wordings that failed. Against the old code, **2 of 11 passed**, and both were "nothing should happen" journeys.
+
+**Then the fix** (`agent/new_info.py`). Homing works it out from context, the way a classmate would:
+
+| Lead | Example | How sure |
+|---|---|---|
+| A **reply** to the due-date message | a photo, no caption, replying to "CSC 515 assignment 3 is due Friday" | sure |
+| It **names** the work | "CSC515_Assignment3.pdf": file names are now read as words, so `_` and `3` no longer hide "Assignment" | sure for a file or photo; text goes to the model |
+| The course's own **group** | "Assignment: Discuss…" in CSC 515 Group | text goes to the model |
+| **Right after** the work came up in the same group | "Q1. Define deadlock…" a minute after the due date | text goes to the model. A photo with no caption gets "might be". |
+
+- **For text, the model decides whether it's the work itself or talk about it.** It's one small call, only for a message that already has a lead. Keywords can't tell "Discuss the causes of deadlock" from "somebody explain the assignment to me abeg". An early version tried, and would have announced the second one as the question.
+- **Code checks the model's answer.** The words it points to must really be in the message, and it can only link to the open work the lead found.
+- **Unsure is said, never silent:** "📝 Might be the CSC 515 Assignment 3 question. Femi Bello posted a photo in Class Chat today at 8:19pm, right after CSC 515 Assignment 3 came up there. Here it is 👇". It isn't added to the kit, because it isn't known yet.
+- **No contradictions.** Once the question has arrived for a piece of work, the kit never sends "I couldn't find the question" for it. A kit that was still running when the question arrived simply hadn't seen it yet, and it runs again with it.
+
+**Result: 47 of 49 journeys pass, and every Must passes (42 of 42).** Only F1 and F3 fail, because asking Homing a question isn't built.
+
+**The real model, checked separately.** The harness fakes the model, so it proves the plumbing, not the judgment. `uv run python -m tests.journeys.model_check` runs the real model (`muse-spark-1.3`) on 12 made-up messages: 6 that are the question and 6 that only talk about it. **12 of 12 right.** It's a small set, written by the builder, so it's a check, not proof. Real class messages will be messier.
+
+**Still not done:**
+- **Photos aren't read.** They're forwarded, as "the question" when the context is clear, or "might be" when it isn't.
+- **Replies are seen only live**, not in WhatsApp exports.
+- **The model check should grow**, with real (masked) examples from the class groups.

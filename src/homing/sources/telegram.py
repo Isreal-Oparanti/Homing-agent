@@ -128,6 +128,7 @@ def to_message(update: dict[str, Any]) -> Message | None:
     text = message.get("text") or message.get("caption") or ""
     if not text and not attachments:
         return None
+    replied = message.get("reply_to_message") or {}
     return Message(
         id=f"tg:{chat['id']}:{message['message_id']}",
         source=SOURCE,
@@ -136,6 +137,7 @@ def to_message(update: dict[str, Any]) -> Message | None:
         sent_at=datetime.fromtimestamp(message["date"], UTC),
         text=text,
         attachments=tuple(attachments),
+        reply_to=f"tg:{chat['id']}:{replied['message_id']}" if replied.get("message_id") else None,
     )
 
 

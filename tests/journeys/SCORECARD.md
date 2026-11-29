@@ -1,8 +1,8 @@
 # Journey scorecard
 
-Run Sun 29 Nov 2026, 19:35 (Lagos), through the real live path with Telegram and the model faked at the network edge. The journeys and their expected results are in [docs/11-student-journeys.md](../../docs/11-student-journeys.md), written before this ran.
+Run Sun 29 Nov 2026, 20:25 (Lagos), through the real live path with Telegram and the model faked at the network edge. The journeys and their expected results are in [docs/11-student-journeys.md](../../docs/11-student-journeys.md), written before this ran.
 
-**35 of 37 pass. Must: 31 of 31.**
+**47 of 49 pass. Must: 42 of 42.**
 
 | # | Journey | Priority | Result | What went wrong |
 |---|---|---|---|---|
@@ -34,6 +34,18 @@ Run Sun 29 Nov 2026, 19:35 (Lagos), through the real live path with Telegram and
 | C7 | An assignment with nothing to go on | Must | ✅ pass |  |
 | C8 | The question arrives after the kit got stuck | Must | ✅ pass |  |
 | C9 | The test date moves | Must | ✅ pass |  |
+| C10 | The question with no course code | Must | ✅ pass |  |
+| C11 | 'Here's the question for the assignment…' | Must | ✅ pass |  |
+| C12 | 'read chapter 4 and summarise it' | Must | ✅ pass |  |
+| C13 | 'Q1. Define deadlock…' naming nothing | Must | ✅ pass |  |
+| C14 | A photo captioned 'assignment question 👇' | Must | ✅ pass |  |
+| C15 | A photo with no caption, right after | Must | ✅ pass |  |
+| C16 | A file 'CSC515_Assignment3.pdf', no caption | Must | ✅ pass |  |
+| C17 | A photo sent as a reply to the rep's due date | Must | ✅ pass |  |
+| C18 | 'Pls who has the assignment question?' | Must | ✅ pass |  |
+| C19 | A captionless photo with no assignment talk | Must | ✅ pass |  |
+| C20 | The question in the course's own group | Should | ✅ pass |  |
+| C21 | 'somebody explain the assignment to me' | Must | ✅ pass |  |
 | D1 | /brief shows what's due this week | Must | ✅ pass |  |
 | D2 | The before-class brief leads with the update | Must | ✅ pass |  |
 | D4 | /status answers | Must | ✅ pass |  |
@@ -51,7 +63,7 @@ Run Sun 29 Nov 2026, 19:35 (Lagos), through the real live path with Telegram and
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Tolu Martins posted this in Class Chat today at 7:32pm:
+Tolu Martins posted this in Class Chat today at 8:20pm:
   │ CSC 505 test is Thursday by 10am
 
 ⚠️ The rep or official group hasn't said it yet, so it's likely, not confirmed. I'll tell you as soon as they do, or if anyone gives a different date.
@@ -71,7 +83,7 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:32pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:20pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -91,7 +103,7 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Femi Bello posted this in CSC 505 Announcements today at 7:32pm:
+Femi Bello posted this in CSC 505 Announcements today at 8:20pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the official group, so it's confirmed.
@@ -111,7 +123,7 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Tolu Martins posted this in Class Chat today at 7:32pm:
+Tolu Martins posted this in Class Chat today at 8:20pm:
   │ CSC 505 test is Thursday by 10am
 
 ⚠️ The rep or official group hasn't said it yet, so it's likely, not confirmed. I'll tell you as soon as they do, or if anyone gives a different date.
@@ -124,7 +136,7 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ---
 ✅ Confirmed: CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted the same date in Class Chat today at 7:32pm:
+Ada Okafor (rep) posted the same date in Class Chat today at 8:20pm:
   │ CSC 505 test is Thursday by 10am
 
 Nothing changes, you already had this date.
@@ -138,7 +150,7 @@ Nothing changes, you already had this date.
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:32pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:21pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -165,7 +177,7 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:32pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:21pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -194,7 +206,7 @@ I'll tell you as soon as it's settled.
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:32pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:21pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -216,7 +228,7 @@ I'll tell you as soon as it's settled.
 ---
 ✅ Settled: CSC 505 Test is due Fri 4 Dec, not Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:32pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:21pm:
   │ Update from Dr Ade: the CSC 505 test has moved to Friday
 
 ✅ It's from the rep, so it's confirmed.
@@ -230,7 +242,7 @@ Ada Okafor (rep) posted this in Class Chat today at 7:32pm:
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:33pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:21pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -243,7 +255,7 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ---
 ⚠️ CSC 505 Test: someone says it's cancelled
 
-Tolu Martins posted this in Class Chat today at 7:33pm:
+Tolu Martins posted this in Class Chat today at 8:21pm:
   │ the CSC 505 test is cancelled
 
 It's not from the rep or official group, so keep preparing for Thu 3 Dec, 10am. I'll tell you if they confirm it.
@@ -257,7 +269,7 @@ It's not from the rep or official group, so keep preparing for Thu 3 Dec, 10am. 
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:33pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:21pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -270,7 +282,7 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ---
 ❌ CSC 505 Test is cancelled
 
-Ada Okafor (rep) posted this in Class Chat today at 7:33pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:21pm:
   │ The CSC 505 test is cancelled
 
 ✅ It's from the rep, so it's confirmed.
@@ -291,7 +303,7 @@ Ada Okafor (rep) posted this in Class Chat today at 7:33pm:
 ```
 🏫 CSC 505 tomorrow may be in Hall C, not HSLT B
 
-Tolu Martins posted this in Class Chat today at 7:33pm:
+Tolu Martins posted this in Class Chat today at 8:21pm:
   │ CSC 505 class tomorrow has moved to Hall C
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -306,7 +318,7 @@ Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 ```
 🏫 CSC 505 tomorrow may be in Hall C, not HSLT B
 
-Tolu Martins posted this in Class Chat today at 7:33pm:
+Tolu Martins posted this in Class Chat today at 8:21pm:
   │ CSC 505 class tomorrow has moved to Hall C
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -321,7 +333,7 @@ Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 ```
 🏫 CSC 505 tomorrow may be in Hall C, not HSLT B
 
-Tolu Martins posted this in Class Chat today at 7:33pm:
+Tolu Martins posted this in Class Chat today at 8:21pm:
   │ CSC 505 class tomorrow has moved to Hall C
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -329,7 +341,7 @@ Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 ---
 🏫 CSC 505 tomorrow may be in Hall D, not HSLT B
 
-Femi Bello posted this in Class Chat today at 7:33pm:
+Femi Bello posted this in Class Chat today at 8:22pm:
   │ No o, CSC 505 tomorrow is in Hall D
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -347,7 +359,7 @@ Said before about this class:
 ```
 🏫 CSC 505 tomorrow may be in Hall C, not HSLT B
 
-Tolu Martins posted this in Class Chat today at 7:33pm:
+Tolu Martins posted this in Class Chat today at 8:22pm:
   │ CSC 505 class tomorrow has moved to Hall C
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -355,7 +367,7 @@ Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 ---
 🏫 CSC 505 tomorrow is in Hall C, not HSLT B
 
-Ada Okafor (rep) posted this in Class Chat today at 7:33pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:22pm:
   │ Yes, CSC 505 tomorrow is in Hall C
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -373,7 +385,7 @@ Said before about this class:
 ```
 🏫 CSC 505 tomorrow isn't holding
 
-Ada Okafor (rep) posted this in Class Chat today at 7:33pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:22pm:
   │ No CSC 505 lecture tomorrow
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -388,7 +400,7 @@ Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 ```
 🏫 CSC 505 tomorrow may start at 12pm, not 10am
 
-Tolu Martins posted this in Class Chat today at 7:33pm:
+Tolu Martins posted this in Class Chat today at 8:22pm:
   │ CSC 505 tomorrow is at 12pm
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -442,7 +454,7 @@ Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 ```
 📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:34pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:22pm:
   │ CSC 515 assignment 3 is due Friday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -455,7 +467,7 @@ I couldn't find the assignment question in any of your groups, and I don't have 
 ---
 📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
 
-Femi Bello posted it in Class Chat today at 7:34pm:
+Femi Bello posted it in Class Chat today at 8:22pm:
   │ CSC 515 Assignment 3: write two pages on deadlock prevention, with examples
 
 I'm adding it to your CSC 515 Assignment 3 kit.
@@ -474,7 +486,7 @@ Kit attached 📎
 ```
 📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:34pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:22pm:
   │ CSC 515 assignment 3 is due Friday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -487,7 +499,7 @@ I couldn't find the assignment question in any of your groups, and I don't have 
 ---
 📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
 
-Femi Bello posted it as a file in Class Chat today at 7:34pm. Here it is 👇
+Femi Bello posted it as a file in Class Chat today at 8:22pm. Here it is 👇
   │ CSC 515 Assignment 3: write two pages on deadlock prevention, with examples
 
 I'm adding it to your CSC 515 Assignment 3 kit.
@@ -506,7 +518,7 @@ Kit attached 📎
 ```
 📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:34pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:22pm:
   │ CSC 515 assignment 3 is due Friday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -519,7 +531,7 @@ I couldn't find the assignment question in any of your groups, and I don't have 
 ---
 📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
 
-Femi Bello posted it as a photo in Class Chat today at 7:34pm. Here it is 👇
+Femi Bello posted it as a photo in Class Chat today at 8:22pm. Here it is 👇
 
 I can't read photos yet, so open it to see the question.
 ---
@@ -532,7 +544,7 @@ I can't read photos yet, so open it to see the question.
 ```
 📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:34pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:22pm:
   │ CSC 515 assignment 3 is due Friday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -552,7 +564,7 @@ I couldn't find the assignment question in any of your groups, and I don't have 
 ```
 📌 TPD 501 Test is due Wed 2 Dec, 11am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:34pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:23pm:
   │ TPD 501 test is next week Wednesday by 11am, it covers modules 1 to 3
 
 ✅ It's from the rep, so it's confirmed.
@@ -572,7 +584,7 @@ Kit attached 📎
 ```
 📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:34pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:23pm:
   │ CSC 515 assignment 3 is due Friday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -592,7 +604,7 @@ I couldn't find the assignment question in any of your groups, and I don't have 
 ```
 📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:34pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:23pm:
   │ CSC 515 assignment 3 is due Friday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -605,7 +617,7 @@ I couldn't find the assignment question in any of your groups, and I don't have 
 ---
 📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
 
-Femi Bello posted it in Class Chat today at 7:34pm:
+Femi Bello posted it in Class Chat today at 8:23pm:
   │ CSC 515 Assignment 3: write two pages on deadlock prevention, with examples
 
 I'm adding it to your CSC 515 Assignment 3 kit.
@@ -624,7 +636,7 @@ Kit attached 📎
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:34pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:23pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -637,10 +649,327 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ---
 🔄 CSC 505 Test moved to Fri 4 Dec (it was Thu 3 Dec, 10am)
 
-Ada Okafor (rep) posted this in Class Chat today at 7:35pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:23pm:
   │ The CSC 505 test has moved to Friday
 
 ✅ It's from the rep, so it's confirmed.
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C10. The question with no course code**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:23pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
+
+Femi Bello posted it in Class Chat today at 8:23pm:
+  │ Discuss the causes of deadlock
+
+I'm adding it to your CSC 515 Assignment 3 kit.
+---
+🔄 Your CSC 515 Assignment 3 kit is updated · Fri 4 Dec, 10am
+• The task: Discuss the causes of deadlock
+
+Kit attached 📎
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C11. 'Here's the question for the assignment…'**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:23pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
+
+Femi Bello posted it in Class Chat today at 8:23pm:
+  │ explain round robin scheduling
+
+I'm adding it to your CSC 515 Assignment 3 kit.
+---
+🔄 Your CSC 515 Assignment 3 kit is updated · Fri 4 Dec, 10am
+• The task: explain round robin scheduling
+
+Kit attached 📎
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C12. 'read chapter 4 and summarise it'**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:23pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
+
+Femi Bello posted it in Class Chat today at 8:23pm:
+  │ read chapter 4 and summarise it
+
+I'm adding it to your CSC 515 Assignment 3 kit.
+---
+🔄 Your CSC 515 Assignment 3 kit is updated · Fri 4 Dec, 10am
+• The task: read chapter 4 and summarise it
+
+Kit attached 📎
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C13. 'Q1. Define deadlock…' naming nothing**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:23pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
+
+Femi Bello posted it in Class Chat today at 8:24pm:
+  │ Q1. Define deadlock. Q2. State the four Coffman conditions
+
+I'm adding it to your CSC 515 Assignment 3 kit.
+---
+🔄 Your CSC 515 Assignment 3 kit is updated · Fri 4 Dec, 10am
+• The task: Q1. Define deadlock. Q2. State the four Coffman conditions
+
+Kit attached 📎
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C14. A photo captioned 'assignment question 👇'**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:24pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
+
+Femi Bello posted it as a photo in Class Chat today at 8:24pm. Here it is 👇
+
+I can't read photos yet, so open it to see the question.
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C15. A photo with no caption, right after**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:24pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+📝 Might be the CSC 515 Assignment 3 question
+
+Femi Bello posted a photo in Class Chat today at 8:24pm, right after CSC 515 Assignment 3 came up there. Here it is 👇
+
+I can't read photos yet, so open it to check. I haven't added it to your kit, since I can't tell yet.
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C16. A file 'CSC515_Assignment3.pdf', no caption**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:24pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
+
+Femi Bello posted it as a file in Class Chat today at 8:24pm. Here it is 👇
+  │ CSC 515 Assignment 3: write two pages on deadlock prevention, with examples
+
+I'm adding it to your CSC 515 Assignment 3 kit.
+---
+🔄 Your CSC 515 Assignment 3 kit is updated · Fri 4 Dec, 10am
+• The task: CSC 515 Assignment 3: write two pages on deadlock prevention, with examples
+
+Kit attached 📎
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C17. A photo sent as a reply to the rep's due date**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:24pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
+
+Femi Bello posted it as a photo in Class Chat today at 8:24pm. Here it is 👇
+
+I can't read photos yet, so open it to see the question.
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C18. 'Pls who has the assignment question?'**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:24pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C19. A captionless photo with no assignment talk**
+
+```
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C20. The question in the course's own group**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:24pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
+---
+📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
+
+Femi Bello posted it in CSC 515 Group today at 8:24pm:
+  │ Discuss the causes of deadlock
+
+I'm adding it to your CSC 515 Assignment 3 kit.
+---
+🔄 Your CSC 515 Assignment 3 kit is updated · Fri 4 Dec, 10am
+• The task: Discuss the causes of deadlock
+
+Kit attached 📎
+---
+🛑 Stopped. Nothing else runs until homing stop --clear.
+---
+```
+
+**C21. 'somebody explain the assignment to me'**
+
+```
+📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
+
+Ada Okafor (rep) posted this in Class Chat today at 8:24pm:
+  │ CSC 515 assignment 3 is due Friday by 10am
+
+✅ It's from the rep, so it's confirmed.
+---
+📝 CSC 515 Assignment 3 · Fri 4 Dec, 10am
+
+I couldn't find the assignment question in any of your groups, and I don't have any CSC 515 notes yet.
+
+👉 Ask someone in class who has the question.
 ---
 🛑 Stopped. Nothing else runs until homing stop --clear.
 ---
@@ -651,7 +980,7 @@ Ada Okafor (rep) posted this in Class Chat today at 7:35pm:
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:35pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:24pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -678,7 +1007,7 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ```
 🏫 CSC 505 tomorrow may be in Hall C, not HSLT B
 
-Tolu Martins posted this in Class Chat today at 7:35pm:
+Tolu Martins posted this in Class Chat today at 8:25pm:
   │ CSC 505 class tomorrow has moved to Hall C
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -693,7 +1022,7 @@ Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 ```
 📊 Here's where I am
 
-• Running since Sun 19:35
+• Running since Sun 20:25
 • This run: 0 new messages, 0 sorted, 0 deadline updates
 • Keeping 0 deadlines and 0 files for you
 ---
@@ -713,7 +1042,7 @@ Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 ```
 📌 CSC 505 Test is due Thu 3 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:35pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:25pm:
   │ CSC 505 test is Thursday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -748,7 +1077,7 @@ I couldn't find what the test covers in any of your groups, and I don't have any
 ```
 🏫 CSC 505 tomorrow may be in Hall C, not HSLT B
 
-Tolu Martins posted this in Class Chat today at 7:35pm:
+Tolu Martins posted this in Class Chat today at 8:25pm:
   │ CSC 505 class tomorrow has moved to Hall C
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -756,7 +1085,7 @@ Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 ---
 🏫 CSC 505 tomorrow is in Hall C, not HSLT B
 
-Ada Okafor (rep) posted this in Class Chat today at 7:35pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:25pm:
   │ Yes, CSC 505 tomorrow is in Hall C
 Your timetable: Mon 30 Nov, 10am (tomorrow) · HSLT B
 
@@ -774,7 +1103,7 @@ Said before about this class:
 ```
 📌 CSC 515 Assignment 3 is due Fri 4 Dec, 10am
 
-Ada Okafor (rep) posted this in Class Chat today at 7:35pm:
+Ada Okafor (rep) posted this in Class Chat today at 8:25pm:
   │ CSC 515 assignment 3 is due Friday by 10am
 
 ✅ It's from the rep, so it's confirmed.
@@ -787,7 +1116,7 @@ I couldn't find the assignment question in any of your groups, and I don't have 
 ---
 📝 The CSC 515 Assignment 3 question is out · due Fri 4 Dec, 10am
 
-Femi Bello posted it in Class Chat today at 7:35pm:
+Femi Bello posted it in Class Chat today at 8:25pm:
   │ CSC 515 Assignment 3: write two pages on deadlock prevention, with examples
 
 I'm adding it to your CSC 515 Assignment 3 kit.

@@ -283,9 +283,10 @@ class Pipeline:
                 )
                 if update.alert_now and self.on_class_update is not None:
                     await self.on_class_update(update)
-            if self.on_new_work is not None and checked.verified and checked.course and not message.attachments \
-                    and routed.kind != "class_update":
-                work = new_info.from_text(self.store, message, checked.course)  # files are handled when filed
+            if self.on_new_work is not None and not message.attachments and routed.kind != "class_update":
+                # Files are handled when they're filed. Text may be the assignment question in any wording.
+                work = await new_info.detect_text(self.store, message, checked.course if checked.verified else "",
+                                                  self.gateway, self.sort_model, self.masker)
                 if work is not None:
                     await self.on_new_work(work)
 

@@ -75,6 +75,7 @@ class Message:
     is_system: bool = False
     is_deleted: bool = False
     is_edited: bool = False
+    reply_to: str | None = None  # the id of the message this one replies to (live Telegram only; not stored)
 
 
 @dataclass(frozen=True)

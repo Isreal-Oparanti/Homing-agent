@@ -232,21 +232,41 @@ def check_c1(r: Result) -> list[str]:
     return p
 
 
-def check_question_out(r: Result, *, file_expected: str | None = None) -> list[str]:
+OUT = "📝 The CSC 515 Assignment 3 question is out"
+MAYBE = "📝 Might be the CSC 515 Assignment 3 question"
+
+
+def check_question_out(r: Result, *, file_expected: str | None = None, words: str = "") -> list[str]:
     p: list[str] = []
-    out = next((t for t in r.sent if "CSC 515 Assignment 3 question" in t), None)
+    out = r.find(OUT)
     need(p, out is not None, "the student wasn't told the assignment question is out")
+    if out and words:
+        need(p, words in out, f"doesn't quote the question ('{words}')")
     if file_expected:
         need(p, any(file_expected in name for name in r.files), f"the {file_expected} wasn't sent to the student")
+    need(p, r.find(MAYBE) is None, "said 'might be' when it was clear")
     return p
 
 
 def check_c2(r: Result) -> list[str]:
-    p = check_question_out(r)
-    if p:
-        return p
-    out = next(t for t in r.sent if "CSC 515 Assignment 3 question" in t)
-    need(p, "deadlock prevention" in out, "doesn't quote the question")
+    return check_question_out(r, words="deadlock prevention")
+
+
+def check_c15(r: Result) -> list[str]:
+    p: list[str] = []
+    maybe = r.find(MAYBE)
+    need(p, maybe is not None, "a captionless photo right after the assignment talk wasn't mentioned (silent)")
+    if maybe:
+        need(p, "right after" in maybe, "doesn't say why it might be the question")
+    need(p, any(".jpg" in name for name in r.files), "the photo wasn't sent to the student")
+    need(p, r.find(OUT) is None, "claimed an unknown photo IS the question")
+    return p
+
+
+def check_nothing_about_the_question(r: Result) -> list[str]:
+    p: list[str] = []
+    need(p, r.find(OUT) is None and r.find(MAYBE) is None and not any("Might be" in t for t in r.sent),
+         "told the student about a question that wasn't posted")
     return p
 
 
@@ -472,7 +492,8 @@ JOURNEYS: list[Journey] = [
              Post("Student", "/brief", student=True)],
             {"slides for this week": Label("material", "CSC 505", "slides for this week")}, check_c1),
     Journey("C2", "The assignment question posted as text", "Must", [Post(REP, A3_DUE), Post(FEMI, QUESTION)],
-            {A3_DUE: A3_LABEL, QUESTION: Label("detail", "CSC 515", QUESTION, "", "first_hand")}, check_c2),
+            {A3_DUE: A3_LABEL, QUESTION: Label("detail", "CSC 515", QUESTION, "", "first_hand")}, check_c2,
+            works={QUESTION: "question"}),
     Journey("C3", "The assignment question posted as a PDF", "Must",
             [Post(REP, A3_DUE), Post(FEMI, "assignment 3 question", file=("CSC515 Assignment 3.pdf", QUESTION_PDF))],
             {A3_DUE: A3_LABEL, "assignment 3 question": Label("material", "CSC 515", "assignment 3 question")}, check_c3),
@@ -497,12 +518,56 @@ JOURNEYS: list[Journey] = [
             check_c7),
     Journey("C8", "The question arrives after the kit got stuck", "Must",
             [Post(REP, A3_DUE, wait=5), Post(FEMI, QUESTION, wait=5)],
-            {A3_DUE: A3_LABEL, QUESTION: Label("detail", "CSC 515", QUESTION, "", "first_hand")}, check_c8),
+            {A3_DUE: A3_LABEL, QUESTION: Label("detail", "CSC 515", QUESTION, "", "first_hand")}, check_c8,
+            works={QUESTION: "question"}),
     Journey("C9", "The test date moves", "Must",
             [Post(REP, TEST_THU, wait=5), Post(REP, "The CSC 505 test has moved to Friday", wait=5)],
             {TEST_THU: TEST_LABEL,
              "The CSC 505 test has moved to Friday": Label("change", "CSC 505", "The CSC 505 test has moved to Friday",
                                                            "Friday", "passed_on", "less_work")}, check_c9),
+    # C, part 2: the question in the words people really use. The rep has just posted the due date.
+    Journey("C10", "The question with no course code", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "Assignment: Discuss the causes of deadlock")],
+            {A3_DUE: A3_LABEL, "Assignment: Discuss the causes of deadlock": Label("detail", "", "Discuss the causes of deadlock")},
+            lambda r: check_question_out(r, words="Discuss the causes of deadlock"),
+            works={"Discuss the causes of deadlock": "question"}),
+    Journey("C11", "'Here's the question for the assignment…'", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "Here's the question for the assignment: explain round robin scheduling")],
+            {A3_DUE: A3_LABEL}, lambda r: check_question_out(r, words="explain round robin scheduling"),
+            works={"explain round robin scheduling": "question"}),
+    Journey("C12", "'read chapter 4 and summarise it'", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "This is the CSC 515 assignment o 👇 read chapter 4 and summarise it")],
+            {A3_DUE: A3_LABEL,
+             "read chapter 4 and summarise it": Label("detail", "CSC 515", "read chapter 4 and summarise it")},
+            lambda r: check_question_out(r, words="read chapter 4 and summarise it"),
+            works={"read chapter 4 and summarise it": "question"}),
+    Journey("C13", "'Q1. Define deadlock…' naming nothing", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "Q1. Define deadlock. Q2. State the four Coffman conditions")],
+            {A3_DUE: A3_LABEL}, lambda r: check_question_out(r, words="Define deadlock"),
+            works={"Q1. Define deadlock. Q2. State the four Coffman conditions": "question"}),
+    Journey("C14", "A photo captioned 'assignment question 👇'", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "assignment question 👇", photo=PHOTO)], {A3_DUE: A3_LABEL},
+            lambda r: check_question_out(r, file_expected=".jpg")),
+    Journey("C15", "A photo with no caption, right after", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "", photo=PHOTO)], {A3_DUE: A3_LABEL}, check_c15),
+    Journey("C16", "A file 'CSC515_Assignment3.pdf', no caption", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "", file=("CSC515_Assignment3.pdf", QUESTION_PDF))], {A3_DUE: A3_LABEL},
+            lambda r: check_question_out(r, file_expected=".pdf")),
+    Journey("C17", "A photo sent as a reply to the rep's due date", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "", photo=PHOTO, reply_to=1)], {A3_DUE: A3_LABEL},
+            lambda r: check_question_out(r, file_expected=".jpg")),
+    Journey("C18", "'Pls who has the assignment question?'", "Must",
+            [Post(REP, A3_DUE), Post(TOLU, "Pls who has the CSC 515 assignment question?")], {A3_DUE: A3_LABEL},
+            check_nothing_about_the_question),
+    Journey("C19", "A captionless photo with no assignment talk", "Must", [Post(FEMI, "", photo=PHOTO)], {},
+            check_nothing_about_the_question),
+    Journey("C21", "'somebody explain the assignment to me'", "Must",
+            [Post(REP, A3_DUE), Post(TOLU, "CSC 515 assignment, somebody explain it to me abeg")], {A3_DUE: A3_LABEL},
+            check_nothing_about_the_question),  # the model reads it as talk about the work: no "works" entry
+    Journey("C20", "The question in the course's own group", "Should",
+            [Post(REP, A3_DUE), Post(FEMI, "Assignment: Discuss the causes of deadlock", group="CSC 515 Group")],
+            {A3_DUE: A3_LABEL}, lambda r: check_question_out(r, words="Discuss the causes of deadlock"),
+            works={"Discuss the causes of deadlock": "question"}),
     # D
     Journey("D1", "/brief shows what's due this week", "Must",
             [Post(REP, TEST_THU), Post("Student", "/brief", student=True)], {TEST_THU: TEST_LABEL}, check_d1),
@@ -525,7 +590,8 @@ JOURNEYS: list[Journey] = [
     Journey("F3", "The student asks if the question is out", "Later",
             [Post(REP, A3_DUE), Post(FEMI, QUESTION),
              Post("Student", "has anyone posted the CSC 515 assignment question?", student=True)],
-            {A3_DUE: A3_LABEL, QUESTION: Label("detail", "CSC 515", QUESTION, "", "first_hand")}, check_f3),
+            {A3_DUE: A3_LABEL, QUESTION: Label("detail", "CSC 515", QUESTION, "", "first_hand")}, check_f3,
+            works={QUESTION: "question"}),
 ]
 
 

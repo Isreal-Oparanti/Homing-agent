@@ -168,11 +168,15 @@ async def _run(settings, telegram_transport, model_transport, poll_timeout, idle
         who = f"{messages.who({'sender': work.message.sender}, reps, trusted)}, {work.message.channel}"
         added = desk.add_work(work.deadline["id"], new_info.note_for(work, who),
                               f"new information arrived from {work.message.sender}")
-        trace.emit("new_work", f"{messages.title(work.deadline['course'], work.deadline['item'])}: new information "
-                   f"from {work.message.channel}" + (", added to the kit" if added else ""),
+        trace.emit("new_work", f"{messages.title(work.deadline['course'], work.deadline['item'])}: "
+                   f"{'new information' if work.sure else 'might be new information'} from {work.message.channel} "
+                   f"({work.why})" + (", added to the kit" if added else ""),
                    message_id=work.message.id, deadline_id=work.deadline["id"], file=bool(work.path),
-                   readable=work.readable, added=added)
-        text = replies.work_out(work, tz, clock.now(), added=added, reps=reps, trusted=trusted)
+                   readable=work.readable, added=added, sure=work.sure, lead=work.why)
+        if work.sure:
+            text = replies.work_out(work, tz, clock.now(), added=added, reps=reps, trusted=trusted)
+        else:
+            text = replies.maybe_work(work, tz, clock.now(), reps=reps, trusted=trusted)
         if await notifier.send(text, kind="alert") and work.path is not None:
             await notifier.send_document(work.path, root=settings.library_dir,
                                          caption=f"{messages.title(work.deadline['course'], work.deadline['item'])}, "
@@ -192,7 +196,8 @@ async def _run(settings, telegram_transport, model_transport, poll_timeout, idle
                 filed = library.file(path, display_name=name, course=course, message_id=message.id)
                 if filed.status != "repeat" and filed.reading is not None and filed.reading.status == "read":
                     notes_queue.put_nowait(filed.material_id)
-                work = new_info.from_file(store, message, filed.material_id, name)
+                work = await new_info.detect_file(store, message, filed.material_id, name, gateway,
+                                                  settings.model_sort, pipeline.masker)
                 if work is not None:
                     await tell_new_work(work)
             except BudgetExceeded:

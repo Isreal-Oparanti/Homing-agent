@@ -70,6 +70,7 @@ class Post:
     photo: bytes | None = None
     student: bool = False
     wait: float = 3.0  # seconds Homing gets to act on it before the next post
+    reply_to: int | None = None  # sent as a reply to this earlier post (1 = the journey's first post)
 
 
 @dataclass
@@ -110,6 +111,7 @@ class Journey:
     check: Callable[[Result], list[str]]  # the problems found; empty means it passed
     setup: Callable[[Store, Path], None] | None = None
     planner: list[dict] = field(default_factory=list)
+    works: dict[str, str] = field(default_factory=dict)  # for the work check: words -> "question", "brief"…
     run: Callable[["Journey", Path], "asyncio.Future"] | None = None  # a journey that needs its own runner
 
 
@@ -126,9 +128,10 @@ _MESSAGE = re.compile(r'<message n="(\d+)"[^>]*>\n(.*?)\n</message>', re.S)
 
 
 class FakeModel:
-    def __init__(self, labels: dict[str, Label], planner: list[dict]) -> None:
+    def __init__(self, labels: dict[str, Label], planner: list[dict], works: dict[str, str] | None = None) -> None:
         self.labels = sorted(labels.items(), key=lambda item: -len(item[0]))  # longest match wins
         self.planner = list(planner)
+        self.works = sorted((works or {}).items(), key=lambda item: -len(item[0]))
         self.calls: list[str] = []
 
     @staticmethod
@@ -154,6 +157,13 @@ class FakeModel:
             return self._reply(self.planner.pop(0) if self.planner else act("give_up", text="nothing to go on"))
         if name == "file_notes":
             return self._reply({"kind": "other", "topics": [], "key_terms": [], "stressed": []})
+        if name == "work_check":
+            said = re.search(r"<message>\n(.*?)\n</message>", text, re.S)
+            said = said.group(1) if said else ""
+            key, part = next(((k, v) for k, v in self.works if k in said), ("", ""))
+            if key:
+                return self._reply({"verdict": "the_work", "part": part, "quote": key})
+            return self._reply({"verdict": "unrelated", "part": "none", "quote": ""})
         return httpx.Response(400, json={"error": f"unexpected request {name}"})
 
 
@@ -178,6 +188,8 @@ class FakeTelegram:
             chat = {"id": GROUPS[post.group], "type": "supergroup", "title": post.group}
             sender = {"id": 100 + abs(hash(post.sender)) % 900, "first_name": first, "last_name": last or None}
         message = {"message_id": self.update_id, "date": int(time.time()), "chat": chat, "from": sender}
+        if post.reply_to:
+            message["reply_to_message"] = {"message_id": post.reply_to, "chat": chat, "date": int(time.time())}
         if post.file:
             name, data = post.file
             file_id = f"F{self.update_id}"
@@ -250,7 +262,7 @@ def prepare(journey: Journey, home: Path) -> None:
 async def run_journey(journey: Journey, home: Path) -> Result:
     prepare(journey, home)
     telegram = FakeTelegram(journey.posts)
-    model = FakeModel(journey.labels, journey.planner)
+    model = FakeModel(journey.labels, journey.planner, journey.works)
     budget = sum(post.wait for post in journey.posts) + 60
     try:
         outcome = await asyncio.wait_for(run_live(

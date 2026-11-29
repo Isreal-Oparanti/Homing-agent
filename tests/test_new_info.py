@@ -21,6 +21,15 @@ def test_the_question_is_told_apart_from_people_asking_for_it():
     assert not INSTRUCTION.search("CSC 505 assignment question")  # names it, but isn't it
 
 
+def test_file_names_are_read_as_words():
+    from homing.agent.new_info import WORK_WORDS, name_words
+    from homing.tools.library import course_from_name
+
+    words = name_words("CSC515_Assignment3.pdf")
+    assert words == "CSC 515 Assignment 3 pdf" and WORK_WORDS.search(words) and course_from_name(words) == "CSC 515"
+    assert not WORK_WORDS.search(name_words("Scanned_Doc_2026.pdf"))
+
+
 def test_new_information_finds_the_one_open_piece_of_work_it_is_about(tmp_path):
     store, book, _, _ = setup(tmp_path)
     post(store, book, "m1", "Ada Rep", MON, A3, A3, "Friday by 10am", "passed_on")

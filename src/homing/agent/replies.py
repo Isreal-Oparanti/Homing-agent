@@ -82,6 +82,24 @@ def work_out(work, tz, now: datetime, *, added: bool, reps=(), trusted=()) -> st
     return "\n".join(lines)
 
 
+def maybe_work(work, tz, now: datetime, *, reps=(), trusted=()) -> str:
+    """A file or photo that might be the work: said as a maybe, with why, and the file itself. Not added
+    to the kit: it isn't known yet."""
+    deadline = work.deadline
+    name = esc(title(deadline["course"], deadline["item"]))
+    thing = _thing(deadline["item"])
+    kind = "a photo" if work.path and work.path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") else "a file"
+    source = {"sender": work.message.sender, "channel": work.message.channel, "sent_at": work.message.sent_at}
+    said = posted(source, tz, now, reps, trusted, what=f"posted {kind}").rstrip(":")
+    lines = [f"📝 <b>Might be the {name} {thing}</b>", "",
+             f"{said}, right after {name} came up there. Here it is 👇"]
+    if work.readable and work.words:
+        lines.append(quote(work.words))
+    lines += ["", ("I can't read photos yet, so open it to check. " if not work.readable else "")
+              + "I haven't added it to your kit, since I can't tell yet."]
+    return "\n".join(lines)
+
+
 def cancel_rumour(deadline, claims, tz, now: datetime, *, reps=(), trusted=()) -> str:
     """Someone unbacked says it's cancelled. The date stands, and the student hears it here, checked,
     rather than only in the group."""
