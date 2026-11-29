@@ -2,9 +2,9 @@
 
 **Mute your class groups. Miss nothing.**
 
-Homing is an agent that reads your class group chats for you, so the information that matters reaches you on time, at the right time, and checked. Venue and time changes, a class that won't hold, tests, assignment details, shared notes: it tells you when you need to know, says who said it and whether the source backs it, and brings the context with it, so you don't have to scroll back and ask around yourself.
+Homing is an agent that reads your university class chats and keeps every course in order for you, without being told what to do. It files the notes people share, keeps every deadline on your calendar, keeps track of anything said that matters, and before each class tells you exactly what you need for it.
 
-> **Status:** built during AgentWare 2026 (27 to 30 November). The run logs in `traces/` show what it actually does; where this README and the traces disagree, trust the traces. How it's built is in the [developer docs](docs/README.md).
+> **Status:** being built during AgentWare 2026 (27 to 30 November). This README describes the goal. The [build slices](docs/10-build-slices.md) and the run logs in `traces/` show what actually works today. Where they disagree, trust the traces. How it's built is in the [developer docs](docs/README.md).
 
 ## The problem
 
