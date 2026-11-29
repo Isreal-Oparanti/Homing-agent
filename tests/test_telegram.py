@@ -151,3 +151,35 @@ def test_live_run_alerts_the_student_answers_status_and_stops(tmp_path):
     assert "student_command" in types and "delivery" in types
     # The stop is traced first, then the "Stopped." reply is sent and traced.
     assert types.index("run_stopped") > types.index("student_command") and types[-1] == "delivery"
+
+
+def test_the_kit_pdf_goes_to_the_student_only_and_only_from_the_library(tmp_path):
+    from zoneinfo import ZoneInfo
+
+    from homing.reading.pdf_writer import write_pdf
+
+    sent = []
+
+    def telegram(request: httpx.Request) -> httpx.Response:
+        sent.append((request.url.path, request.headers.get("content-type", ""), request.content))
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 7}})
+
+    store = Store.open(tmp_path / "homing.db")
+    client = TelegramClient("t", transport=httpx.MockTransport(telegram))
+    notifier = Notifier(client, STUDENT, store, None, RealClock(), ZoneInfo("Africa/Lagos"))
+    library = tmp_path / "library"
+    kit = write_pdf(library / "CSC 505" / "kits" / "CSC 505 Test kit.pdf", ["When: Thu 3 Dec"])
+    outside = write_pdf(tmp_path / "elsewhere.pdf", ["not Homing's"])
+
+    async def go():
+        ok = await notifier.send_document(kit, root=library, caption="CSC 505 Test: study kit")
+        refused = await notifier.send_document(outside, root=library)
+        await client.aclose()
+        return ok, refused
+
+    ok, refused = asyncio.run(go())
+    assert ok and not refused and len(sent) == 1
+    path, kind, body = sent[0]
+    assert path.endswith("/sendDocument") and kind.startswith("multipart/form-data")
+    assert b'name="chat_id"' in body and STUDENT.encode() in body and b'filename="CSC 505 Test kit.pdf"' in body
+    assert store.delivery_texts() == ["[file] CSC 505 Test kit.pdf"]
