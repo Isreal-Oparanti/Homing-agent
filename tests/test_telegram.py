@@ -141,10 +141,9 @@ def test_live_run_alerts_the_student_answers_status_and_stops(tmp_path):
     texts = [m["text"] for m in sent]
     assert all(str(m["chat_id"]) == STUDENT for m in sent)  # nobody else, ever
     assert any(t.startswith("📊 <b>Here's where I am</b>") for t in texts)  # /status
-    alert = next(t for t in texts if "New: CSC 505 Test" in t)
-    assert alert.startswith("📌 <b>New: CSC 505 Test</b>\nDue <b>")
+    alert = next(t for t in texts if t.startswith("📌 <b>CSC 505 Test is due"))
     assert "(tomorrow)" in alert and "<blockquote>CSC 505 test holds tomorrow 10am</blockquote>" in alert
-    assert "On your calendar ✅" in alert and "weight" not in alert
+    assert " posted this in " in alert and "weight" not in alert and "calendar" not in alert
     assert all(m.get("parse_mode") == "HTML" for m in sent)
     assert texts[-1].startswith("🛑 <b>Stopped.</b>")
     types = [e["type"] for e in read_trace(result.trace_path)]

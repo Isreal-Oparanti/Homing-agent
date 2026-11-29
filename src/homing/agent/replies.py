@@ -9,34 +9,51 @@ from homing.agent.messages import esc, short
 
 # Cases
 
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
 def kit_ready(name: str, due: str, settled: bool, summary: dict, *, updated: bool, attached: bool,
               case_id: int) -> str:
-    """'📚 Your CSC 505 Test kit is ready', then what's in it, in five lines or fewer."""
-    head = f"🔄 <b>{esc(name)}: kit updated</b>" if updated else f"📚 <b>Your {esc(name)} kit is ready</b>"
-    lines = [head, f"<b>{esc(due)}</b>" + ("" if settled else " · ⚠️ <i>not settled yet</i>"), ""]
+    """'📚 Your TPD 501 Test kit is ready · Wed 2 Dec, 11am', then only what's useful in it."""
+    when = esc(due) + ("" if settled else " · ⚠️ <i>date not settled yet</i>")
+    head = f"🔄 <b>Your {esc(name)} kit is updated</b>" if updated else f"📚 <b>Your {esc(name)} kit is ready</b>"
+    lines = [f"{head} · {when}"]
     if summary["scope"]:
-        lines.append(f"• <b>On it:</b> {esc(short(summary['scope'], 90))}")
-    if summary["files"]:
-        lines.append(f"• <b>Read:</b> {summary['files']} file{'s' if summary['files'] > 1 else ''}, "
-                     f"{summary['pages']} page{'s' if summary['pages'] != 1 else ''} picked out")
+        lines.append(f"• <b>It covers:</b> {esc(short(summary['scope'], 90))}")
+    if summary["pages"]:
+        lines.append(f"• <b>To read:</b> {_plural(summary['pages'], 'page')} from your notes, listed in the kit")
     if summary["hints"]:
-        lines.append(f"• <b>Lecturer's hints:</b> {summary['hints']}")
+        lines.append(f"• <b>The lecturer stressed:</b> {_plural(summary['hints'], 'thing')}, in the kit")
     if summary["past_questions"]:
-        lines.append(f"• <b>Past questions:</b> {summary['past_questions']} that match")
+        lines.append(f"• <b>Past questions:</b> {summary['past_questions']} that match, in the kit")
     if summary["missing"]:
         lines.append(f"• ⚠️ <b>Still missing:</b> {esc(short('; '.join(summary['missing'][:2]), 120))}")
-    lines += ["", "Full kit attached 📎" if attached else f"Full kit: <code>homing case show {case_id}</code>"]
+    lines += ["", "Kit attached 📎" if attached else f"The kit: <code>homing case show {case_id}</code>"]
     return "\n".join(lines)
 
 
-def case_stuck(name: str, reason: str) -> str:
-    return "\n".join([
-        f"🤔 <b>{esc(name)}: I couldn't put a kit together</b>",
-        "",
-        esc(reason[:200]),
-        "",
-        "If you have the notes or the course outline, send them to me and I'll try again.",
-    ])
+_COVERS = {"test", "exam", "quiz"}  # for these, the useful thing is what it covers
+_QUESTION = {"assignment", "essay", "tutorial", "term paper", "past question"}  # the rest have a brief
+
+
+def case_stuck(name: str, due: str, item: str, course: str, has_notes: bool) -> str:
+    """Nothing usable was found for a kit: say what's missing in a student's words, and what to do."""
+    work = item.rstrip("0123456789 ").strip() or "work"
+    if work in _COVERS:
+        missing, ask = f"what the {work} covers", f"👉 Ask someone in class what the {work} covers."
+    elif work in _QUESTION:
+        missing, ask = f"the {work} question", "👉 Ask someone in class who has the question."
+    else:
+        missing, ask = f"the {work} brief", "👉 Ask someone in class who has the brief."
+    found = f"I couldn't find {missing} in any of your groups"
+    found += "." if has_notes else f", and I don't have any {esc(course)} notes yet."
+    return "\n".join([f"📝 <b>{esc(name)}</b> · {esc(due)}", "", found, "", ask])
+
+
+def cap_notice(cap: int) -> str:
+    return (f"📵 <b>That's {cap} alerts today</b>, so I'm holding the rest so I don't flood you. "
+            "Deadlines and class changes still show in your briefs.")
 
 
 # Replies

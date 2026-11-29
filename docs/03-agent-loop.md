@@ -43,9 +43,9 @@ An alert goes out at once only when:
 - a deadline due within 7 days became disputed;
 - a date only classmates had given, due within 7 days, is now said by a rep or the official group ("✅ Confirmed").
 
-Every "New" or "has moved" alert says who stands behind the date: a rep or the official group ("treat it as confirmed"), a document, or neither ("not confirmed yet"). See [step 19](steps/19-class-updates.md#deadlines-say-who-backs-them-too-isreals-live-test-29-nov).
+Every "New" or "moved" alert says who stands behind the date: the rep or the official group ("so it's confirmed"), a document, or neither ("likely, not confirmed"). See [step 19](steps/19-class-updates.md#deadlines-say-who-backs-them-too-isreals-live-test-29-nov), and [step 21](steps/21-messages-for-a-busy-student.md) for the wording.
 
-Everything else waits for the next brief. Code caps alerts at 5 a day. **(confirm)**
+Everything else waits for the next brief. Alerts stop at 30 a day, as a guard against a runaway loop, and the student is told once when that happens. Repeats are dropped before an alert is made, so every alert is news.
 
 **When something fails** (review, 28 Nov):
 - **A send that fails** is retried once, then traced as `delivery_failed`, and the run carries on.

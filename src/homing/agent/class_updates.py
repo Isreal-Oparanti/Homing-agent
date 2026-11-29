@@ -173,6 +173,33 @@ def claims(text: str, lesson: dict | None) -> set[str]:
     return said
 
 
+_BARE_VENUES = {"hall", "lab", "lt", "room", "theatre", "theater", "auditorium", "hslt", "classroom"}
+
+
+def what_changed(text: str, lesson: dict | None) -> tuple[str, str | None]:
+    """For the headline: ('venue', 'Hall E'), ('time', '12:00'), ('off', None), ('online', None) or
+    ('changed', None). A new venue or time wins: "No o, the class is in Hall E" is a move, not a cancellation."""
+    venue = _norm(lesson.get("venue", "")) if lesson else ""
+    for match in _VENUE.finditer(text):
+        name = _norm(match.group(0))
+        if name and name not in _BARE_VENUES and not (venue and (name in venue or venue in name)):
+            said = " ".join(match.group(0).split())
+            return "venue", said[:1].upper() + said[1:]
+    start = tuple(int(x) for x in lesson["start"].split(":")) if lesson else None
+    for match in _TIME.finditer(text):
+        if match.group(1):
+            hour, minute = int(match.group(1)) % 12 + (12 if match.group(3).lower() == "pm" else 0), int(match.group(2) or 0)
+        else:
+            hour, minute = int(match.group(4)), int(match.group(5))
+        if (hour, minute) != start:
+            return "time", f"{hour:02d}:{minute:02d}"
+    if _OFF.search(text) or _NO_CLASS.search(text):
+        return "off", None
+    if _ONLINE.search(text):
+        return "online", None
+    return "changed", None
+
+
 def _nothing_new(text: str, told: list, lesson: dict | None) -> bool:
     """True if everything this message says was in an update the student was already alerted to."""
     if not told:

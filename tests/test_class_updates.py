@@ -45,15 +45,32 @@ def test_an_update_for_tomorrows_class_alerts_now_and_says_who_backs_it(tmp_path
     first = post(store, 1, "Tolu", "CPE 517 class tomorrow has moved to Lab 4", SUNDAY_NIGHT, SUNDAY_NIGHT)
     assert first.alert_now and not first.official
     text = to_plain(class_update(first, LAGOS, SUNDAY_NIGHT, reps=["Ada Okafor"]))
-    assert text.startswith("🏫 CPE 517: class update\nYour next CPE 517 class: Mon 30 Nov, 8am (tomorrow) · Lab 2")
-    assert "⚠️ This differs from your timetable, and it's not from a rep or the official group yet." in text
+    assert text == (
+        "🏫 CPE 517 tomorrow may be in Lab 4, not Lab 2\n\n"
+        "Tolu posted this in Class Chat today at 9pm:\n"
+        "  │ CPE 517 class tomorrow has moved to Lab 4\n"
+        "Your timetable: Mon 30 Nov, 8am (tomorrow) · Lab 2\n\n"
+        "⚠️ Not from the rep or official group yet. I'll tell you when they confirm it."
+    )
 
     later = SUNDAY_NIGHT + timedelta(minutes=20)
     confirmed = post(store, 2, "Ada Okafor", "Yes, CPE 517 tomorrow is in Lab 4", later, later)
     text = to_plain(class_update(confirmed, LAGOS, later, reps=["Ada Okafor"]))
-    assert confirmed.official and "✅ From a rep or the official group, so treat it as confirmed." in text
-    assert "Said before about this class:\n• “CPE 517 class tomorrow has moved to Lab 4” — Tolu" in text
-    assert "— Ada Okafor (rep), Class Chat" in text
+    assert confirmed.official and text.startswith("🏫 CPE 517 tomorrow is in Lab 4, not Lab 2\n\n"
+                                                  "Ada Okafor (rep) posted this in Class Chat today at 9:20pm:")
+    assert "✅ It's from the rep, so it's confirmed." in text
+    assert "Said before about this class:\n• “CPE 517 class tomorrow has moved to Lab 4” (Tolu)" in text
+
+
+def test_the_headline_says_what_changed():
+    from homing.agent.class_updates import what_changed
+
+    lesson = {"day": "Monday", "start": "10:00", "end": "12:00", "course": "CSC 505", "venue": "HSLT B"}
+    assert what_changed("No o, CSC 505 class tomorrow is in Hall E", lesson) == ("venue", "Hall E")  # not "no class"
+    assert what_changed("CSC 505 tomorrow is at 12pm", lesson) == ("time", "12:00")
+    assert what_changed("No CSC 505 lecture tomorrow", lesson) == ("off", None)
+    assert what_changed("CSC 505 will be online tomorrow", lesson) == ("online", None)
+    assert what_changed("CSC 505 class has been moved", lesson) == ("changed", None)
 
 
 def test_a_later_class_waits_for_its_brief_and_old_chats_never_alert(tmp_path):

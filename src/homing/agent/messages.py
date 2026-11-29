@@ -1,10 +1,11 @@
 """What the student reads. Friendly, short, clearly formatted Telegram messages (HTML mode).
 
-The style, for every message:
-1. A one-line headline with one emoji, saying what this is.
-2. The facts, with dates and what to do in bold.
-3. Evidence as a quote block, with who said it underneath.
-4. One closing line: what Homing did, or will do.
+The style, for every message (Isreal's rule, 29 Nov: write for a busy student juggling lots):
+1. A headline with one emoji that says the news itself: "CSC 515 Assignment 2 is due Thu 3 Dec, 12pm".
+2. Who posted it, where and when, in one plain line, then their words as a quote block.
+3. How far to trust it: from the rep or official group, or not yet (and that Homing will say when).
+4. Only what's useful. No model reasons, no step counts, no promise the code doesn't keep, and
+   never ask the student to do something without saying why.
 No weights, no jargon, a handful of lines, in the tone of a mate who has your back.
 
 Code writes every message from the database, so every date, quote and name is real.
@@ -108,14 +109,20 @@ def _strongest(claims: Sequence):
     return sorted(claims, key=lambda c: (-c["weight"], c["sent_at"]))[0]
 
 
-CONFIRMED = "✅ From a rep or the official group, so treat it as confirmed."
-UNCONFIRMED = ("⚠️ Not from a rep or the official group yet, so it isn't confirmed. I'll tell you when one of "
-               "them confirms it, or if someone gives a different date.")
-WITH_DOCUMENT = "📎 It came with a document, but it's not from a rep or the official group yet."
+FROM_REP = "✅ It's from the rep, so it's confirmed."
+FROM_GROUP = "✅ It's from the official group, so it's confirmed."
+UNCONFIRMED = ("⚠️ The rep or official group hasn't said it yet, so it's likely, not confirmed. I'll tell you as "
+               "soon as they do, or if anyone gives a different date.")
+WITH_DOCUMENT = ("📎 It came with a document, but the rep or official group hasn't said it yet. "
+                 "I'll tell you as soon as they do.")
+
+
+def _is_rep(claim, reps: Iterable[str]) -> bool:
+    return People.of(reps, ()).is_rep(claim["sender"])
 
 
 def _is_official(claim, reps: Iterable[str], officials: Iterable[str]) -> bool:
-    return claim["channel"] in set(officials) or People.of(reps, ()).is_rep(claim["sender"])
+    return claim["channel"] in set(officials) or _is_rep(claim, reps)
 
 
 def _has_document(claim) -> bool:
@@ -127,11 +134,35 @@ def _has_document(claim) -> bool:
 def backing(claims: Sequence, reps: Iterable[str] = (), officials: Iterable[str] = ()) -> str:
     """Who stands behind a date, said plainly, so the student knows how far to trust it."""
     reps, officials = list(reps), list(officials)
-    if any(_is_official(c, reps, officials) for c in claims):
-        return CONFIRMED
+    if any(_is_rep(c, reps) for c in claims):
+        return FROM_REP
+    if any(c["channel"] in officials for c in claims):
+        return FROM_GROUP
     if any(_has_document(c) for c in claims):
         return WITH_DOCUMENT
     return UNCONFIRMED
+
+
+def said_when(sent_at: str | datetime, tz: tzinfo, now: datetime) -> str:
+    """'today at 4:57pm', 'yesterday at 9pm', 'on Mon 30 Nov at 9am'."""
+    local = (parse(sent_at) if isinstance(sent_at, str) else sent_at).astimezone(tz)
+    at = clock(local, noon_word=False)
+    days = (now.astimezone(tz).date() - local.date()).days
+    return {0: f"today at {at}", 1: f"yesterday at {at}"}.get(days, f"on {local:%a} {local.day} {local:%b} at {at}")
+
+
+def posted(claim, tz: tzinfo, now: datetime, reps: Iterable[str] = (), trusted: Iterable[str] = (), *,
+           what: str = "posted this") -> str:
+    """The lead line: who posted it, where and when. A page of a file says which file."""
+    channel = claim["channel"] or ""
+    if channel.startswith("library · "):
+        return f"Your file {esc(channel.removeprefix('library · '))} says:"
+    return f"{esc(who(claim, reps, trusted))} {what} in {esc(channel)} {said_when(claim['sent_at'], tz, now)}:"
+
+
+def _lead(claims: Sequence, reps: Iterable[str], officials: Iterable[str]):
+    """The claim to show: the rep's or the official group's if there is one, else the strongest."""
+    return _strongest([c for c in claims if _is_official(c, reps, officials)] or list(claims))
 
 
 def alert(
@@ -160,75 +191,59 @@ def alert(
             best = _strongest(group)
             others = len({c["sender"] for c in group}) - 1
             extra = {0: "", 1: ", 1 other agrees"}.get(others, f", {others} others agree")
-            lines.append(f"• <b>{esc(when(moment, tz))}</b>: {esc(who(best, reps, trusted))}, {_BASIS.get(best['basis'], 'no source given')}{extra}")
+            lines.append(f"• <b>{esc(when(moment, tz))}</b>: {esc(who(best, reps, trusted))} in {esc(best['channel'])}, "
+                         f"{_BASIS.get(best['basis'], 'no source given')}{extra}")
         lines += [
             "",
-            f"👉 <b>Plan for {esc(due)}</b> for now. Early costs you nothing; late costs marks.",
+            f"👉 <b>Plan for {esc(due)}</b>, the earliest, until it's settled. Early costs you nothing; late costs marks.",
             "",
-            "I'll message you the moment it's settled.",
+            "I'll tell you as soon as it's settled.",
         ]
         return "\n".join(lines)
 
     at_plan = [c for c in claims if c["due_at"] == deadline["planning_due_at"]] or list(claims)
     if reason == "cancelled":
         cancels = [c for c in claims if not c["due_at"]] or list(claims)
-        best = _strongest(cancels)
+        best = _lead(cancels, reps, officials)
         return "\n".join([
-            f"❌ <b>{name}: cancelled</b>",
+            f"❌ <b>{name} is cancelled</b>",
             "",
+            posted(best, tz, now, reps, trusted),
             quote(best["quote"]),
-            f"— {esc(who(best, reps, trusted))}, {esc(best['channel'])}",
             "",
-            "I've kept it on your calendar, marked cancelled, just in case.",
+            backing(cancels, reps, officials),
         ])
     backed_by = backing(at_plan, reps, officials)
+    sure = backed_by in (FROM_REP, FROM_GROUP)
     if reason == "confirmed":
         rep = max([c for c in at_plan if _is_official(c, reps, officials)] or list(at_plan), key=lambda c: c["sent_at"])
         return "\n".join([
-            f"✅ <b>Confirmed: {name} is {esc(due)}</b>",
+            f"✅ <b>Confirmed: {name} is due {esc(due)}</b>",
             "",
+            posted(rep, tz, now, reps, trusted, what="posted the same date"),
             quote(rep["quote"]),
-            f"— {esc(who(rep, reps, trusted))}, {esc(rep['channel'])}",
             "",
-            "Same date you already had, so nothing changes. It's on your calendar ✅",
+            "Nothing changes, you already had this date.",
         ])
+    best = _lead(at_plan, reps, officials)
     if reason == "settled":
-        best = _strongest(at_plan)
-        return "\n".join([
-            f"✅ <b>Settled: {name} is {esc(due)}</b>",
-            "",
-            quote(best["quote"]),
-            f"— {esc(who(best, reps, trusted))}, {esc(best['channel'])}",
-            "",
-            *([backed_by, ""] if backed_by != CONFIRMED else []),
-            "Calendar updated ✅",
-        ])
+        was = parse(before_planning) if before_planning and before_planning != deadline["planning_due_at"] else None
+        due_text = esc(due) + (f", not {esc(when(was, tz))}" if was else "")  # what the student was planning for
+        head = f"✅ <b>Settled: {name} is due {due_text}</b>" if sure else f"👉 <b>{name}: most now say {due_text}</b>"
+        return "\n".join([head, "", posted(best, tz, now, reps, trusted), quote(best["quote"]), "", backed_by])
     if reason == "date changed":
         newest = max(at_plan, key=lambda c: c["sent_at"])
         was = parse(before_planning)
         return "\n".join([
-            f"🔄 <b>{name} has moved</b>",
-            f"Now due <b>{esc(due)}</b>" + (f" (was {esc(when(was, tz))})" if was else ""),
+            f"🔄 <b>{name} moved to {esc(due)}</b>" + (f" (it was {esc(when(was, tz))})" if was else ""),
             "",
+            posted(newest, tz, now, reps, trusted),
             quote(newest["quote"]),
-            f"— {esc(who(newest, reps, trusted))}, {esc(newest['channel'])}",
             "",
             backed_by,
-            "",
-            "Calendar updated ✅",
         ])
-    best = _strongest(at_plan)  # new, and due soon
-    return "\n".join([
-        f"📌 <b>New: {name}</b>",
-        f"Due <b>{esc(due)}</b>",
-        "",
-        quote(best["quote"]),
-        f"— {esc(who(best, reps, trusted))}, {esc(best['channel'])}",
-        "",
-        backed_by,
-        "",
-        "On your calendar ✅",
-    ])
+    head = f"📌 <b>{name} is due {esc(due)}</b>" if planning else f"📌 <b>{name}: no date yet</b>"  # new, and due soon
+    return "\n".join([head, "", posted(best, tz, now, reps, trusted), quote(best["quote"]), "", backed_by])
 
 
 # Briefs
@@ -327,23 +342,44 @@ def friday(
 # Class updates
 
 
+def _class_headline(update, tz: tzinfo, now: datetime) -> str:
+    """'🏫 CSC 505 tomorrow may be in Hall E, not HSLT B': what changed, said as surely as the source allows."""
+    from homing.agent.class_updates import what_changed
+
+    course = esc(update.course)
+    if update.lesson is None or update.starts is None:
+        return f"🏫 <b>{course}: class update</b>"
+    local = update.starts.astimezone(tz)
+    day = {0: "today", 1: "tomorrow"}.get((local.date() - now.astimezone(tz).date()).days, f"on {local:%a}")
+    kind, value = what_changed(f"{update.quote}\n{update.message.text}", update.lesson)
+    venue, start = esc(update.lesson["venue"]), clock_text(update.lesson["start"])
+    new_time = clock_text(value) if kind == "time" else ""
+    sure, maybe = {
+        "venue": (f"is in {esc(value)}, not {venue}", f"may be in {esc(value)}, not {venue}"),
+        "time": (f"starts at {new_time}, not {start}", f"may start at {new_time}, not {start}"),
+        "off": ("isn't holding", "may not hold"),
+        "online": ("is online", "may be online"),
+        "changed": ("has changed", "may have changed"),
+    }[kind]
+    return f"🏫 <b>{course} {day} {sure if update.official else maybe}</b>"
+
+
 def class_update(update, tz: tzinfo, now: datetime, *, reps: Iterable[str] = (), trusted: Iterable[str] = ()) -> str:
-    """'🏫 CPE 517: class update', the class it affects, the words, who said them, and whether it's confirmed."""
+    """What changed about a class, who posted it, where and when, the timetable, and whether it's confirmed."""
     message = update.message
-    lines = [f"🏫 <b>{esc(update.course)}: class update</b>"]
+    source = {"sender": message.sender, "channel": message.channel, "sent_at": message.sent_at}
+    lines = [_class_headline(update, tz, now), "", posted(source, tz, now, reps, trusted), quote(update.quote)]
     if update.lesson is not None and update.starts is not None:
-        lines.append(f"Your next {esc(update.course)} class: <b>{esc(when(update.starts, tz, now))}</b>"
-                     f" · {esc(update.lesson['venue'])} (your timetable)")
-    lines += ["", quote(update.quote), f"— {esc(who({'sender': message.sender}, reps, trusted))}, {esc(message.channel)}", ""]
+        lines.append(f"Your timetable: {esc(when(update.starts, tz, now))} · {esc(update.lesson['venue'])}")
+    lines.append("")
     if update.official:
-        lines.append("✅ From a rep or the official group, so treat it as confirmed.")
+        lines.append(FROM_REP if _is_rep(source, reps) else FROM_GROUP)
     else:
-        lines.append("⚠️ This differs from your timetable, and it's not from a rep or the official group yet. "
-                     "I'll tell you if one of them confirms it.")
+        lines.append("⚠️ Not from the rep or official group yet. I'll tell you when they confirm it.")
     if update.earlier:
         lines += ["", "<b>Said before about this class:</b>"]
         for row in update.earlier[-2:]:
-            lines.append(f"• “{esc(short(row['quote'], 110))}” — {esc(who(row, reps, trusted))}")
+            lines.append(f"• “{esc(short(row['quote'], 110))}” ({esc(who(row, reps, trusted))})")
     return "\n".join(lines)
 
 

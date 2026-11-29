@@ -1,6 +1,7 @@
 """Messages to the student: the only outward action Homing takes. See docs/07-security-privacy.md.
 
-send() refuses any chat but the student's, and alerts stop at a daily cap.
+send() refuses any chat but the student's, and alerts stop at a daily cap (a runaway guard),
+with one message saying so when it's reached.
 Everything sent is stored in `deliveries` and traced.
 """
 
@@ -13,13 +14,16 @@ from pathlib import Path
 import httpx
 
 from homing.agent.messages import to_plain
+from homing.agent.replies import cap_notice
 from homing.audit.trace import Trace
 from homing.clock import Clock
 from homing.sources.telegram import TelegramClient, TelegramError
 from homing.store.repo import Store
 from homing.verify.policy import GuardBlocked, require_inside, require_recipient, require_under_cap
 
-ALERT_CAP = 5  # (confirm)
+# A guard against a runaway loop, not a quiet hour: repeats are already dropped before an alert
+# is made, so every alert is news. 5 a day silently held back real news in the live test (29 Nov).
+ALERT_CAP = 30
 
 
 class Notifier:
@@ -51,14 +55,15 @@ class Notifier:
     async def send(self, text: str, *, kind: str = "alert", chat_id: str | int | None = None) -> bool:
         target = self.student_id if chat_id is None else chat_id
         self._emit("tool_call", f"send a {kind}", kind=kind, length=len(text))
+        midnight = self.clock.now().astimezone(self.tz).replace(hour=0, minute=0, second=0, microsecond=0)
         try:
             require_recipient(target, self.student_id)
             if kind == "alert":
-                local_now = self.clock.now().astimezone(self.tz)
-                midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
                 require_under_cap(self.store.deliveries_since("alert", midnight), self.alert_cap)
         except GuardBlocked as blocked:
             self._emit("guard_blocked", blocked.reason, kind=kind)
+            if kind == "alert" and self.store.deliveries_since("cap_notice", midnight) == 0:
+                await self.send(cap_notice(self.alert_cap), kind="cap_notice")  # never silent: say so, once a day
             return False
         sent = None
         html = True
@@ -132,6 +137,8 @@ class ConsoleNotifier:
             if self.store.deliveries_since("alert", midnight) >= self.alert_cap:
                 if self.trace is not None:
                     self.trace.emit("guard_blocked", "Today's alert cap is reached.", tool="notify.send")
+                if self.store.deliveries_since("cap_notice", midnight) == 0:
+                    await self.send(cap_notice(self.alert_cap), kind="cap_notice")
                 return False
         stamp = self.clock.now().astimezone(self.tz).strftime("%a %d %b %H:%M")
         self.out(f"\n[{stamp}] to the student ({kind}):\n{to_plain(text)}\n")

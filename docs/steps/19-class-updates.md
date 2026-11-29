@@ -12,19 +12,19 @@ On 29 Nov Isreal corrected the framing: Homing is about **never missing a crucia
 
 **Tested for real (29 Nov):** the demo class now has a Sunday-evening rumour and its confirmation. In the recording with the real model, both alerts went out the night before the class: the first marked not confirmed, the second marked confirmed with the rumour shown before it. Mock mode replays it (33 of 33 answers). 181 tests pass, 5 of them new (`tests/test_class_updates.py`).
 
-What the student gets:
+What the student gets (wording as of [step 21](21-messages-for-a-busy-student.md)):
 
 ```
-🏫 CPE 517: class update
-Your next CPE 517 class: Mon 30 Nov, 8am (tomorrow) · Lab 2 (your timetable)
+🏫 CPE 517 tomorrow is in Lab 4, not Lab 2
 
+Ada Okafor (rep) posted this in Class Chat today at 8:20pm:
   │ Yes, CPE 517 tomorrow is in Lab 4, not Lab 2
-— Ada Okafor (rep), Class Chat
+Your timetable: Mon 30 Nov, 8am (tomorrow) · Lab 2
 
-✅ From a rep or the official group, so treat it as confirmed.
+✅ It's from the rep, so it's confirmed.
 
 Said before about this class:
-• "CPE 517 class tomorrow morning has moved to Lab 4" — Tolu Martins
+• "CPE 517 class tomorrow morning has moved to Lab 4" (Tolu Martins)
 ```
 
 ## The timetable is a source too (Isreal's live test, 29 Nov)
@@ -40,8 +40,8 @@ Now code compares every class update with the timetable (`differs_from_timetable
 | Says what the timetable says ("is tomorrow at 10am", "in HSLT B as usual") | Nothing: not news, and not kept. The trace says "says what the timetable says". |
 | Has a change word ("moved", "won't hold", "no lecture", "cancelled", "online") | An alert, if the class is within 36 hours |
 | Names a venue or a start time other than the timetable's ("will be in Hall C", "at 12pm") | An alert, if the class is within 36 hours |
-| …and it's from a rep or the official group | "✅ treat it as confirmed" |
-| …and it isn't | "⚠️ This differs from your timetable, and it's not from a rep or the official group yet" |
+| …and it's from a rep or the official group | "✅ It's from the rep, so it's confirmed." |
+| …and it isn't | "⚠️ Not from the rep or official group yet. I'll tell you when they confirm it." |
 
 > **Principle: the right time is part of the right information.** "Lab 4" at 8:05 the next morning is the same words and no use.
 
@@ -70,28 +70,29 @@ We didn't. Code had checked that the words are really in the message, that the d
 
 Now:
 
-| Who said the date | The "New" or "has moved" alert says |
+| Who said the date | The "New" or "moved" alert says |
 |---|---|
-| A rep, or the official group | ✅ From a rep or the official group, so treat it as confirmed. |
-| A classmate, with a document attached | 📎 It came with a document, but it's not from a rep or the official group yet. |
-| A classmate, nothing more | ⚠️ Not from a rep or the official group yet, so it isn't confirmed. I'll tell you when one of them confirms it, or if someone gives a different date. |
+| A rep | ✅ It's from the rep, so it's confirmed. |
+| The official group | ✅ It's from the official group, so it's confirmed. |
+| A classmate, with a document attached | 📎 It came with a document, but the rep or official group hasn't said it yet. I'll tell you as soon as they do. |
+| A classmate, nothing more | ⚠️ The rep or official group hasn't said it yet, so it's likely, not confirmed. I'll tell you as soon as they do, or if anyone gives a different date. |
 
 And that promise is kept. When a rep or the official group later gives **the same date**, the student gets one message:
 
 ```
-✅ Confirmed: TPD 501 Test is Wed 2 Dec, 11am
+✅ Confirmed: TPD 501 Test is due Wed 2 Dec, 11am
 
+Ada Okafor (rep) posted the same date in Class Chat today at 5:10pm:
   │ Yes, TPD 501 test is Wednesday 11am
-— Ada Okafor (rep), Class Chat
 
-Same date you already had, so nothing changes. It's on your calendar ✅
+Nothing changes, you already had this date.
 ```
 
 - **Only once.** The rep saying it again, or a classmate echoing the rep, sends nothing.
 - **No new kit.** The date didn't change, so the case isn't run again and no tokens are spent.
 - **A different date from the rep** was already handled: "🔄 has moved", with the rep's words.
 
-Still kept on the calendar either way: being early costs nothing, being late costs marks.
+An unconfirmed date is still planned for: being early costs nothing, being late costs marks.
 
 **Limits:**
 - An update with no course named is kept by the sorter but not placed on a class, because guessing the course could send the student to the wrong room.

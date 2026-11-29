@@ -209,17 +209,22 @@ class CaseRunner:
                                reason=reason, tokens=tokens)
         self._emit("case_blocked", f"{name}: {status}, {reason}", case_id=case_id, status=status)
         if self.notifier is not None and status == "blocked":
-            await self.notifier.send(replies.case_stuck(name, reason), kind="kit")
+            # The planner's own reason stays in the trace; the student gets what's missing and what to do.
+            has_notes = bool(self.store.latest_materials(deadline["course"], limit=1))
+            await self.notifier.send(replies.case_stuck(name, self._due(deadline), deadline["item"], deadline["course"],
+                                                        has_notes), kind="kit")
         return CaseResult(case_id, status, len(history), tokens, None, reason)
+
+    def _due(self, deadline) -> str:
+        if not deadline["planning_due_at"]:
+            return "no date yet"
+        return messages.when(datetime.fromisoformat(deadline["planning_due_at"].replace("Z", "+00:00")),
+                             self.tz, self.clock.now())
 
     async def _tell_student(self, case_id, deadline, name, notebook, pdf_path, *, updated: bool) -> None:
         if self.notifier is None:
             return
-        if deadline["planning_due_at"]:
-            due = messages.when(datetime.fromisoformat(deadline["planning_due_at"].replace("Z", "+00:00")),
-                                self.tz, self.clock.now())
-        else:
-            due = "no date yet"
+        due = self._due(deadline)
         text = replies.kit_ready(name, due, deadline["status"] == "settled", counts(notebook), updated=updated,
                                   attached=True, case_id=case_id)
         if await self.notifier.send(text, kind="kit"):

@@ -42,7 +42,7 @@ def test_the_demo_runs_from_the_recording_and_any_command_can_look_at_it(empty, 
     assert main(["demo", "--mock", "--class-dir", str(REPO / "demo" / "class"), "--demo-home", str(demo_home)]) == 0
     out = capsys.readouterr().out
     assert "33 recorded model answers loaded" in out
-    assert "Case 1: ready, 3 run(s)" in out and "CPE 517: class update" in out
+    assert "Case 1: ready, 3 run(s)" in out and "🏫 CPE 517 tomorrow may be in Lab 4, not Lab 2" in out
     assert main(["--home", str(demo_home), "case", "show", "1", "--kit"]) == 0
     shown = capsys.readouterr().out
     assert "# CSC 505 Test: your study kit" in shown and "Settled." in shown

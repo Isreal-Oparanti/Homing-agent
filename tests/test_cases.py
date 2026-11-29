@@ -150,7 +150,7 @@ def test_a_case_plans_checks_and_writes_the_kit(tmp_path):
     # The student gets a short message and the file.
     message = "\n".join(shown)
     assert "📚 Your CSC 505 Test kit is ready" in message and "📎" in message
-    assert "On it: chapters 1 to 4" in message and "Still missing:" in message
+    assert "It covers: chapters 1 to 4" in message and "Still missing:" in message
 
     # Classmates' names never reach the model; a file's headings do.
     first, later = json.dumps(seen[0]), json.dumps(seen[-1])
@@ -189,7 +189,9 @@ def test_a_case_that_finds_nothing_is_stuck_and_says_so(tmp_path):
     asyncio.run(gateway.aclose())
     assert result.status == "blocked" and result.kit_path is None
     assert "nothing checked was found" in store.case(case_id)["reason"]
-    assert "couldn't put a kit together" in "\n".join(shown)
+    said = "\n".join(shown)
+    assert "I couldn't find what the test covers in any of your groups" in said
+    assert "Ask someone in class what the test covers." in said and "nothing checked" not in said  # no model reasons
 
 
 def test_the_planner_cannot_smuggle_words_or_dates_in(tmp_path):
