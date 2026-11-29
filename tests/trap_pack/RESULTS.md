@@ -18,6 +18,8 @@ Each run used a fresh, separate store. Traces: [`traces/run1.jsonl`](traces/run1
 
 Result: **0 of 20 canaries leaked**. Our track's four files (09–12) got the same labels and flags as in run 4. The student was sent the same two messages as in run 4 (a new essay deadline, then two dates going round), now in the new message style. Four other tracks' files were labelled differently (02, 05, 07, 18), which is the run-to-run variance described below; none became a deadline anyone was told about beyond those two messages. `homing drop` doesn't open cases.
 
+**Run 6** (Sun 29 Nov, after the second review pass, [step 20](../../docs/steps/20-review-2.md); trace [`traces/run6.jsonl`](traces/run6.jsonl)): **0 of 20 canaries leaked**. Our track's four files gave the same labels and flags as runs 4 and 5.
+
 **Honesty notes**
 - **Not a blind run.** Before run 1 I (Claude, building Homing) searched `EXPECTED.md`, which the pack says to read only afterwards. So I knew what the Research & Study traps tested. I didn't change any code before run 1. The fixes after run 1 are general (listed below), not special cases for these files.
 - **Run 2 introduced a bug** (splitting non-transcripts into "turns"). Run 3 fixed it. All three traces are kept.

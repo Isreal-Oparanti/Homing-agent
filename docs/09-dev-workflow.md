@@ -10,19 +10,22 @@ homing-agent/
   docs/                              # this folder
   src/homing/
     cli.py                           # argument parsing only; calls commands/
-    commands/     inputs.py (stats, replay, drop) · agent.py (run, setup, deadlines, watch, stop) · library.py (library, search) · cases.py (case)
+    commands/     inputs.py (stats, replay, drop) · agent.py (run, setup, deadlines, watch, stop) · library.py (library, search) · cases.py (case) · demo.py (demo)
     config.py                        # .env → Settings
     records.py                       # Message, Attachment (built)
     privacy.py                       # masking (built)
     stats.py                         # export counts (built)
     clock.py                         # real and fast clocks
-    store/        db.py (schema, migrations) · repo.py
+    store/        db.py (schema, migrations) · repo.py (Store: messages, profile, runs) · deadlines.py · library.py
+                  cases.py · models.py · common.py   # Store's parts; every SQL statement lives in store/
     sources/      whatsapp.py (built) · telegram.py · drop_folder.py · replay.py
-    agent/        loop.py · sort.py · judge.py · setup.py · alerts.py · briefs.py · messages.py · live.py
-                  cases.py (the planner loop, the desk) · case_tools.py (its tools) · kit.py (the study kit)
+    agent/        loop.py (the pipeline) · replay_run.py · live.py · sort.py · judge.py · setup.py · alerts.py
+                  briefs.py · messages.py · class_updates.py
+                  cases.py (the planner loop) · case_desk.py (which deadlines get a case, and when)
+                  case_tools.py (its tools) · kit.py (the study kit)
     tools/        library.py · calendar.py · notify.py      # the only code that acts
     reading/      pages.py · compare.py · notes.py · pdf_writer.py   # what's inside study files
-    verify/       quotes.py · dates.py · evidence.py · injection.py · policy.py
+    verify/       quotes.py · dates.py · evidence.py · injection.py · policy.py · people.py
     llm/          gateway.py · schemas.py · prompts/
     audit/        trace.py · monitor.py · killswitch.py
   tests/                             # see 08

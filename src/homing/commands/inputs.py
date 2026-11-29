@@ -57,7 +57,7 @@ def replay(
     cases: bool = False,
     mock: bool = False,
 ) -> int:
-    from homing.agent.loop import run_replay
+    from homing.agent.replay_run import run_replay
     from homing.sources.replay import load_messages
     from homing.sources.telegram import TelegramClient
     from homing.tools.notify import ConsoleNotifier, Notifier
@@ -170,7 +170,7 @@ def drop_report(store: Store, settings: Settings, messages: list[Message]) -> li
 
 
 def drop(folder: str, *, home: str | None) -> int:
-    from homing.agent.loop import run_replay
+    from homing.agent.replay_run import run_replay
     from homing.sources.drop_folder import read_folder
     from homing.tools.notify import ConsoleNotifier
 

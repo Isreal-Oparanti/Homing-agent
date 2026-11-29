@@ -17,7 +17,8 @@ import httpx
 from homing.agent import messages
 from homing.agent.alerts import alert_if_needed
 from homing.agent.briefs import morning, run_briefs
-from homing.agent.cases import CaseDesk, CaseRunner
+from homing.agent.case_desk import CaseDesk
+from homing.agent.cases import CaseRunner
 from homing.agent.deadlines import Change, DeadlineBook
 from homing.agent.loop import Pipeline, RunResult
 from homing.audit.killswitch import ensure_not_stopped, request_stop, wait_for_stop

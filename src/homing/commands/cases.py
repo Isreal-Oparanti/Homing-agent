@@ -15,7 +15,7 @@ from homing.store.repo import Store
 
 
 def list_() -> int:
-    from homing.agent.cases import _last_claim_at, wants_case
+    from homing.agent.case_desk import _last_claim_at, wants_case
     from homing.agent.messages import title
 
     settings = load_settings()
@@ -43,7 +43,8 @@ def list_() -> int:
 
 def run(case_ids: list[int], *, deadline_ids: list[int], all_due: bool, mock: bool, notify: str) -> int:
     from homing.agent.alerts import alert_if_needed
-    from homing.agent.cases import CaseDesk, CaseRunner
+    from homing.agent.case_desk import CaseDesk
+    from homing.agent.cases import CaseRunner
     from homing.agent.deadlines import DeadlineBook
     from homing.llm.gateway import BudgetExceeded, Gateway
     from homing.tools.calendar import Calendar

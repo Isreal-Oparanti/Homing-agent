@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 
 from homing.agent.briefs import before_class, morning
 from homing.agent.case_tools import CaseTools
-from homing.agent.cases import CaseDesk, goal_for
+from homing.agent.case_desk import CaseDesk, goal_for
 from homing.agent.kit import kit_markdown
 from homing.agent.live import note_taker
 from homing.audit.trace import Trace, read_trace

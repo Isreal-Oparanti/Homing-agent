@@ -3,7 +3,7 @@
 import asyncio
 import zipfile
 
-from homing.agent.loop import run_replay
+from homing.agent.replay_run import run_replay
 from homing.commands.demo import MARKER, _fresh_home
 from homing.config import load_settings
 from homing.reading.pdf_writer import write_pdf

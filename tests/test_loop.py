@@ -6,7 +6,7 @@ import pytest
 
 from homing.audit.killswitch import StopActive, request_stop
 from homing.audit.trace import read_trace
-from homing.agent.loop import run_replay
+from homing.agent.replay_run import run_replay
 from homing.config import load_settings
 
 from tests.test_whatsapp import ANDROID_24H

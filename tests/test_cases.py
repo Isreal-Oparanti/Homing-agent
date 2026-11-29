@@ -7,7 +7,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from homing.agent.cases import CaseDesk, CaseRunner, goal_for, wants_case
+from homing.agent.case_desk import CaseDesk, goal_for, wants_case
+from homing.agent.cases import CaseRunner
 from homing.agent.deadlines import DeadlineBook
 from homing.audit.trace import Trace, read_trace
 from homing.llm.gateway import Gateway

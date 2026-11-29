@@ -54,7 +54,7 @@ def _groups(folder: Path) -> list[str]:
 
 def demo(*, class_dir: str, home: str, mock: bool, record: bool, speed: float, notify: str) -> int:
     from homing.agent.judge import explain
-    from homing.agent.loop import run_replay
+    from homing.agent.replay_run import run_replay
     from homing.tools.notify import ConsoleNotifier, Notifier
     from homing.verify.people import People
 
@@ -146,8 +146,8 @@ def demo(*, class_dir: str, home: str, mock: bool, record: bool, speed: float, n
         if record:
             meta = {"meta": {"model_sort": settings.model_sort, "model_judge": settings.model_judge,
                              "timezone": settings.timezone}}
-            entries = [{"key": row["cache_key"], "response": json.loads(row["response"])}
-                       for row in store._conn.execute("SELECT cache_key, response FROM model_cache ORDER BY created_at")]
+            entries = [{"key": key, "response": response}
+                       for key, response in store.cache_entries()]
             recording.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in [meta, *entries]),
                                  encoding="utf-8")
             print(f"\nRecorded {len(entries)} model answers to {recording} for --mock.")
