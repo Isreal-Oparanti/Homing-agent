@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from homing.agent import messages
+from homing.agent import messages, replies
 from homing.agent.deadlines import Change
 
 ALERT_WINDOW = timedelta(days=7)
@@ -20,6 +20,11 @@ async def alert_if_needed(change: Change, store, notifier, clock, tz) -> bool:
     reason = why_alert(change, clock.now())
     if reason is None:
         return False
+    if reason == "cancel rumour":
+        text = replies.cancel_rumour(store.deadline(change.deadline_id), store.claims_for(change.deadline_id), tz,
+                                     clock.now(), reps=store.get_profile("reps", []),
+                                     trusted=store.get_profile("trusted", []))
+        return await notifier.send(text, kind="alert")
     text = messages.alert(
         reason,
         store.deadline(change.deadline_id),
@@ -44,6 +49,8 @@ def why_alert(change: Change, now: datetime) -> str | None:
         return None
     if change.confirmed:
         return "confirmed"
+    if change.rumour:
+        return "cancel rumour"
     if decision.status == "cancelled":
         return "cancelled"
     if decision.status == "disputed" and change.before != "disputed":

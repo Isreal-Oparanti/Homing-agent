@@ -196,6 +196,9 @@ class DeadlinesStore:
             (kind, iso(sent_at), text, telegram_message_id, run_id),
         )
 
+    def details_with(self, summary: str) -> list[sqlite3.Row]:
+        return self._conn.execute("SELECT * FROM details WHERE summary = ? ORDER BY id", (summary,)).fetchall()
+
     def deliveries_since(self, kind: str, since: datetime) -> int:
         return self._conn.execute(
             "SELECT COUNT(*) FROM deliveries WHERE kind = ? AND sent_at >= ?", (kind, iso(since))

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, tzinfo
 
-from homing.agent.messages import esc, short
+from homing.agent.messages import esc, parse, posted, quote, short, title, when
 
 
 # Cases
@@ -20,7 +20,9 @@ def kit_ready(name: str, due: str, settled: bool, summary: dict, *, updated: boo
     head = f"🔄 <b>Your {esc(name)} kit is updated</b>" if updated else f"📚 <b>Your {esc(name)} kit is ready</b>"
     lines = [f"{head} · {when}"]
     if summary["scope"]:
-        lines.append(f"• <b>It covers:</b> {esc(short(summary['scope'], 90))}")
+        # A test "covers" something; an assignment or project has a task.
+        what = "It covers" if any(word in name.lower() for word in ("test", "exam", "quiz")) else "The task"
+        lines.append(f"• <b>{what}:</b> {esc(short(summary['scope'], 90))}")
     if summary["pages"]:
         lines.append(f"• <b>To read:</b> {_plural(summary['pages'], 'page')} from your notes, listed in the kit")
     if summary["hints"]:
@@ -49,6 +51,51 @@ def case_stuck(name: str, due: str, item: str, course: str, has_notes: bool) -> 
     found = f"I couldn't find {missing} in any of your groups"
     found += "." if has_notes else f", and I don't have any {esc(course)} notes yet."
     return "\n".join([f"📝 <b>{esc(name)}</b> · {esc(due)}", "", found, "", ask])
+
+
+def _thing(item: str) -> str:
+    work = item.rstrip("0123456789 ").strip()
+    return "details" if work in _COVERS else ("question" if work in _QUESTION else "brief")
+
+
+def work_out(work, tz, now: datetime, *, added: bool, reps=(), trusted=()) -> str:
+    """'📝 The CSC 515 Assignment 3 question is out', who posted it, where and when, the words (or the
+    file, sent right after), and what Homing does with it."""
+    deadline = work.deadline
+    name = esc(title(deadline["course"], deadline["item"]))
+    thing = _thing(deadline["item"])
+    head = f"📝 <b>New details on the {name}</b>" if thing == "details" else f"📝 <b>The {name} {thing} is out</b>"
+    due = when(parse(deadline["planning_due_at"]), tz, now) if deadline["planning_due_at"] else "no date yet"
+    source = {"sender": work.message.sender, "channel": work.message.channel, "sent_at": work.message.sent_at}
+    lines = [f"{head} · due {esc(due)}", ""]
+    if work.path is None:
+        lines += [posted(source, tz, now, reps, trusted, what="posted it"), quote(work.words)]
+    else:
+        kind = "a photo" if work.path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") else "a file"
+        lines.append(posted(source, tz, now, reps, trusted, what=f"posted it as {kind}").rstrip(":") + ". Here it is 👇")
+        if work.readable and work.words:
+            lines.append(quote(work.words))
+    if not work.readable:
+        lines += ["", f"I can't read photos yet, so open it to see the {thing}."]
+    elif added:
+        lines += ["", f"I'm adding it to your {name} kit."]
+    return "\n".join(lines)
+
+
+def cancel_rumour(deadline, claims, tz, now: datetime, *, reps=(), trusted=()) -> str:
+    """Someone unbacked says it's cancelled. The date stands, and the student hears it here, checked,
+    rather than only in the group."""
+    said = max([c for c in claims if not c["due_at"]] or list(claims), key=lambda c: c["sent_at"])
+    due = when(parse(deadline["planning_due_at"]), tz, now)
+    return "\n".join([
+        f"⚠️ <b>{esc(title(deadline['course'], deadline['item']))}: someone says it's cancelled</b>",
+        "",
+        posted(said, tz, now, reps, trusted),
+        quote(said["quote"]),
+        "",
+        f"It's not from the rep or official group, so keep preparing for {esc(due)}. "
+        "I'll tell you if they confirm it.",
+    ])
 
 
 def cap_notice(cap: int) -> str:

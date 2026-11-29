@@ -51,6 +51,7 @@ class Change:
     decision: Decision
     before_planning: str | None = None
     confirmed: bool = False  # same date as before, now backed by a rep or the official group for the first time
+    rumour: str = ""  # "cancelled": someone unbacked says it's cancelled; the date stands
 
 
 class DeadlineBook:
@@ -93,6 +94,12 @@ class DeadlineBook:
             row = self._open(self.store.deadlines_for(GENERAL, item, channel=message.channel), message)
             if row is not None:
                 course = row["course"]
+        if row is None and course != GENERAL and not re.search(r"\d", item):
+            # "The CSC 515 assignment question" when Assignment 3 is the only CSC 515 assignment open:
+            # it's about that one, not a new, undated "CSC 515 assignment" (live test, 29 Nov).
+            row = open_numbered(self.store, course, item)
+            if row is not None:
+                item = row["item"]
         row = row or self._open(self.store.deadlines_for(course, item), message)
         deadline_id = row["id"] if row else self.store.create_deadline(course, item, self.clock.now())
         claim_id = self.store.add_claim(
@@ -200,13 +207,20 @@ class DeadlineBook:
         changed = before != decision.status or before_planning != new_planning
         when = f"{planning.astimezone(self.tz):%a %d %b %H:%M}" if planning else "no date yet"
         if not changed:
-            if not _newly_confirmed(evidence, decision):
+            if _newly_confirmed(evidence, decision):
+                summary, why, flags = "confirmed by a rep or the official group", \
+                    "A rep or the official group now says the same date.", {"confirmed": True}
+            elif _cancel_rumour(evidence, decision):
+                # The date stands (a lone, unbacked "it's cancelled" can't move it), but saying nothing
+                # would leave the student hearing it from the group instead, unchecked (A9).
+                summary, why, flags = "someone says it's cancelled, not confirmed", \
+                    "A lone, unbacked cancellation: the date stands, and the student is told.", {"rumour": "cancelled"}
+            else:
                 return None
-            self._emit("decision", f"{deadline['course']} {deadline['item']}: confirmed by a rep or the official "
-                       f"group, still {when}", deadline_id=deadline_id, before=before, status=decision.status,
-                       planning_due_at=new_planning, reason="A rep or the official group now says the same date.")
-            return Change(deadline_id, deadline["course"], deadline["item"], before, decision, before_planning,
-                          confirmed=True)
+            self._emit("decision", f"{deadline['course']} {deadline['item']}: {summary}, still {when}",
+                       deadline_id=deadline_id, before=before, status=decision.status, planning_due_at=new_planning,
+                       reason=why)
+            return Change(deadline_id, deadline["course"], deadline["item"], before, decision, before_planning, **flags)
         self._emit(
             "decision",
             f"{deadline['course']} {deadline['item']}: {decision.status}, plan for {when}",
@@ -272,6 +286,24 @@ class DeadlineBook:
         if self.calendar is not None:
             self.calendar.write()
         return count
+
+
+def open_numbered(store: Store, course: str, work: str):
+    """The one open, numbered piece of this work for the course ("assignment 3" for "assignment"), or None
+    if there's none, or more than one to choose from."""
+    siblings = [d for d in store.all_deadlines() if d["course"] == course and d["item"].startswith(f"{work} ")
+                and d["status"] not in ("cancelled", "past")]
+    return siblings[0] if len(siblings) == 1 else None
+
+
+def _cancel_rumour(evidence: list[Evidence], decision: Decision) -> bool:
+    """The claim just added says it's cancelled, nothing official or written backs it, the date still
+    stands, and it's the first such claim (an echo of the rumour isn't news)."""
+    if decision.status not in ("settled", "disputed") or decision.planning_due_at is None or not evidence:
+        return False
+    newest = max(evidence, key=lambda e: e.claim_id)
+    first = sum(1 for e in evidence if e.cancels) == 1
+    return newest.cancels and not newest.from_official and not newest.has_document and first
 
 
 def _newly_confirmed(evidence: list[Evidence], decision: Decision) -> bool:

@@ -9,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from homing.audit.killswitch import StopActive, clear_stop, request_stop
+from homing.audit.runlock import AlreadyRunning
 from homing.audit.trace import Trace, new_run_id
 from homing.clock import RealClock
 from homing.config import load_settings
@@ -23,7 +24,7 @@ def run() -> int:
     print("Homing is live on Telegram. Send /stop to the bot, or run `homing stop`, to stop it.")
     try:
         result = asyncio.run(run_live(settings))
-    except (StopActive, SetupNeeded) as error:
+    except (StopActive, SetupNeeded, AlreadyRunning) as error:
         print(str(error), file=sys.stderr)
         return 1
     except KeyboardInterrupt:

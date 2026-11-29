@@ -71,7 +71,7 @@ def morning(store: Store, now: datetime, tz: tzinfo) -> str:
         if rows:
             updates[lesson["course"]] = messages.update_lines(rows[-2:], store.get_profile("reps", []),
                                                               store.get_profile("trusted", []))
-    return messages.morning(
+    text = messages.morning(
         local,
         classes,
         store.deadlines_due_between(now, now + timedelta(days=7)),
@@ -80,6 +80,15 @@ def morning(store: Store, now: datetime, tz: tzinfo) -> str:
         now,
         updates,
     )
+    # A class update that named no course is never an alert (a guess could send the student to the wrong
+    # room), so the brief is where it's seen, as said, with who said it.
+    unplaced = store.class_updates_for("", now - timedelta(days=1))
+    if unplaced:
+        reps, trusted = store.get_profile("reps", []), store.get_profile("trusted", [])
+        text += "\n\n📣 <b>Said without naming a course</b>\n" + "\n".join(
+            f"• {messages.esc(messages.who(row, reps, trusted))} said “{messages.esc(messages.short(row['quote'], 100))}”"
+            f" in {messages.esc(row['channel'])}, but didn't say which course." for row in unplaced[-3:])
+    return text
 
 
 def before_class(store: Store, lesson: dict, now: datetime, tz: tzinfo) -> str:

@@ -91,7 +91,10 @@ def test_an_update_with_no_course_is_not_guessed(tmp_path):
     store.add_message(message, SUNDAY_NIGHT)
     sorting = Sorting("m1", "class_update", "", "No lecture tomorrow", "", "passed_on", "neutral", "m")
     checked = check_sorting(sorting, message, tz=LAGOS)
-    assert consider(store, message, sorting, checked, LAGOS, SUNDAY_NIGHT) is None
+    assert consider(store, message, sorting, checked, LAGOS, SUNDAY_NIGHT) is None  # never an alert
+    from homing.agent.briefs import morning
+    brief = morning(store, SUNDAY_NIGHT + timedelta(hours=10), LAGOS)
+    assert "Tolu said “No lecture tomorrow” in Class Chat, but didn't say which course." in brief  # seen, as said
 
 
 def test_a_class_that_moved_is_a_class_update_not_a_deadline():

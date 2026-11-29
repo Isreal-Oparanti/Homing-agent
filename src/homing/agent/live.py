@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from homing.agent import messages, replies
+from homing.agent import messages, new_info, replies
 from homing.agent.alerts import alert_if_needed
 from homing.agent.briefs import morning, run_briefs
 from homing.agent.case_desk import CaseDesk
@@ -22,6 +22,7 @@ from homing.agent.cases import CaseRunner
 from homing.agent.deadlines import Change, DeadlineBook
 from homing.agent.loop import Pipeline, RunResult
 from homing.audit.killswitch import ensure_not_stopped, request_stop, wait_for_stop
+from homing.audit.runlock import RunLock
 from homing.audit.trace import Trace, new_run_id
 from homing.clock import RealClock
 from homing.config import Settings
@@ -73,6 +74,16 @@ async def run_live(
     tz = ZoneInfo(settings.timezone)
     clock = RealClock()
     started = clock.now()
+    lock = RunLock(settings.home).acquire(started.astimezone(tz))  # a second copy refuses here
+    try:
+        return await _run(settings, telegram_transport, model_transport, poll_timeout, idle_flush_s, briefs,
+                          tz, clock, started)
+    finally:
+        lock.release()
+
+
+async def _run(settings, telegram_transport, model_transport, poll_timeout, idle_flush_s, briefs, tz, clock,
+               started) -> RunResult:
     run_id = new_run_id()
     trace_path = settings.traces_dir / f"{run_id}.jsonl"
     store = Store.open(settings.db_path)
@@ -150,6 +161,25 @@ async def run_live(
         elif command == "/brief":
             await notifier.send(morning(store, clock.now(), tz), kind="brief")
 
+    async def tell_new_work(work: new_info.NewWork) -> None:
+        """The assignment question (or a brief, or a test's details) arrived: tell the student, send the file
+        itself if it came as one, and give it to the kit."""
+        reps, trusted = store.get_profile("reps", []), store.get_profile("trusted", [])
+        who = f"{messages.who({'sender': work.message.sender}, reps, trusted)}, {work.message.channel}"
+        added = desk.add_work(work.deadline["id"], new_info.note_for(work, who),
+                              f"new information arrived from {work.message.sender}")
+        trace.emit("new_work", f"{messages.title(work.deadline['course'], work.deadline['item'])}: new information "
+                   f"from {work.message.channel}" + (", added to the kit" if added else ""),
+                   message_id=work.message.id, deadline_id=work.deadline["id"], file=bool(work.path),
+                   readable=work.readable, added=added)
+        text = replies.work_out(work, tz, clock.now(), added=added, reps=reps, trusted=trusted)
+        if await notifier.send(text, kind="alert") and work.path is not None:
+            await notifier.send_document(work.path, root=settings.library_dir,
+                                         caption=f"{messages.title(work.deadline['course'], work.deadline['item'])}, "
+                                                 f"as {work.message.sender} posted it")
+
+    pipeline.on_new_work = tell_new_work
+
     async def file_attachments(message: Message) -> None:
         for attachment in message.attachments:
             if not (attachment.location or "").startswith("telegram:") or attachment.kind not in ("document", "image"):
@@ -162,14 +192,21 @@ async def run_live(
                 filed = library.file(path, display_name=name, course=course, message_id=message.id)
                 if filed.status != "repeat" and filed.reading is not None and filed.reading.status == "read":
                     notes_queue.put_nowait(filed.material_id)
-            except (TelegramError, httpx.HTTPError, GuardBlocked, OSError) as error:
-                trace.emit("file_failed", str(error), message_id=message.id, name=name)
+                work = new_info.from_file(store, message, filed.material_id, name)
+                if work is not None:
+                    await tell_new_work(work)
+            except BudgetExceeded:
+                raise
+            except Exception as error:  # noqa: BLE001 - one bad file is logged and skipped; it never stops the agent
+                trace.emit("file_failed", f"{type(error).__name__}: {error}"[:300], message_id=message.id, name=name)
             finally:
                 # The library keeps its own copy; the downloaded one is only a staging file.
                 if target.exists():
                     target.unlink()
                 if target.parent.exists() and not any(target.parent.iterdir()):
                     target.parent.rmdir()
+
+    pipeline.after_store = file_attachments
 
     async def poll() -> None:
         offset = store.get_profile("telegram_offset")
@@ -189,8 +226,7 @@ async def run_live(
                 message = to_message(update)
                 if message is None:
                     continue
-                await queue.put(message)
-                await file_attachments(message)
+                await queue.put(message)  # the pipeline stores it, then files its attachments
             if updates:
                 store.set_profile("telegram_offset", offset, sure=True)
 

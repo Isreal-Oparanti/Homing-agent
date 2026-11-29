@@ -187,7 +187,9 @@ class CaseRunner:
         deadline = self.store.deadline(deadline["id"])  # the case may have changed it
         found = any(note["kind"] != "missing" for note in notebook)
         steps = len(self.store.case_steps(case_id))
-        if ended in ("finish", "steps", "tokens") and found:
+        # A planner that gives up can still leave checked notes (or code added some, like the assignment question):
+        # those make a kit. Only a notebook with nothing checked in it is "stuck".
+        if ended in ("finish", "steps", "tokens", "give_up") and found:
             before = _kit_body(self.store.case(case_id)["kit_path"])
             md_path, pdf_path = write_kit(self.library_root, case_id, deadline, notebook, steps, self.tz,
                                           self.clock.now(), run)
@@ -211,8 +213,10 @@ class CaseRunner:
         if self.notifier is not None and status == "blocked":
             # The planner's own reason stays in the trace; the student gets what's missing and what to do.
             has_notes = bool(self.store.latest_materials(deadline["course"], limit=1))
-            await self.notifier.send(replies.case_stuck(name, self._due(deadline), deadline["item"], deadline["course"],
-                                                        has_notes), kind="kit")
+            text = replies.case_stuck(name, self._due(deadline), deadline["item"], deadline["course"], has_notes)
+            # A re-run that still found nothing isn't news, even if the date moved: the "moved" alert said that (C9).
+            if not any(_undated(sent) == _undated(text) for sent in self.store.delivery_texts()):
+                await self.notifier.send(text, kind="kit")
         return CaseResult(case_id, status, len(history), tokens, None, reason)
 
     def _due(self, deadline) -> str:
@@ -313,6 +317,12 @@ class CaseRunner:
             lines += ["", "Latest results:"] + recent
         lines += ["", f"Step {step} of {self.max_steps}. Choose the next action."]
         return "\n".join(lines)
+
+
+def _undated(text: str) -> str:
+    """A message without the date on its first line ('📝 <b>X</b> · Thu 3 Dec' -> '📝 <b>X</b>')."""
+    first, _, rest = text.partition("\n")
+    return first.split(" · ")[0] + "\n" + rest
 
 
 def _kit_body(path: str | None) -> str | None:

@@ -6,6 +6,7 @@ Sending lives in tools/notify.py, which only ever messages the student.
 
 from __future__ import annotations
 
+import mimetypes
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -47,7 +48,8 @@ class TelegramClient:
             response = await self._api.post(
                 "/sendDocument",
                 data={"chat_id": str(chat_id), "caption": caption[:1024]},
-                files={"document": (path.name, path.read_bytes(), "application/pdf")},
+                files={"document": (path.name, path.read_bytes(),
+                                    mimetypes.guess_type(path.name)[0] or "application/octet-stream")},
             )
         except httpx.HTTPError as error:
             raise TelegramError(f"sendDocument: {type(error).__name__}") from None

@@ -104,7 +104,12 @@ def next_class(timetable: list[dict], course: str, after: datetime, tz: tzinfo) 
 def consider(store: Store, message: Message, sorting: Sorting, checked: CheckedSorting, tz: tzinfo,
              now: datetime) -> ClassUpdate | None:
     """Keep a checked class update, and decide whether it can't wait. None if it isn't one."""
-    if not checked.verified or sorting.kind != "class_update" or not checked.course:
+    if not checked.verified or sorting.kind != "class_update":
+        return None
+    if not checked.course:
+        # "Class moved to Lab 4": guessing the course could send the student to the wrong room, so
+        # it's never an alert. It's kept, and the morning brief shows it as unplaced (B9).
+        store.add_detail(course="", message_id=message.id, quote=checked.quote, summary="class_update")
         return None
     course = checked.course
     timetable = store.get_profile("timetable", [])

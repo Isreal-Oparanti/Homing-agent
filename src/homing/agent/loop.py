@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from homing.agent import class_updates
+from homing.agent import class_updates, new_info
 from homing.agent.deadlines import Change, DeadlineBook, item_for
 from homing.agent.sort import BATCH_SIZE, sort_batch
 from homing.tools.library import Library, course_from_name, stage_attachment
@@ -80,9 +80,14 @@ class Pipeline:
         self.on_change = on_change
         self.preflags: dict[str, list[str]] = {}  # how each drop-folder file was read
         self.on_class_update: Callable[[class_updates.ClassUpdate], Awaitable[None]] | None = None
+        # Live runs: the assignment question or a brief, arriving as text after the date did (see new_info.py).
+        self.on_new_work: Callable[[new_info.NewWork], Awaitable[None]] | None = None
         # Replays file the files an export includes, like a live run files Telegram files.
         self.library: Library | None = None
         self.note_taker: Callable[[int], Awaitable[None]] | None = None
+        # Live runs: download and file a message's attachments, called only once the message is stored
+        # (a file points at its message, so filing first broke the database and stopped the run).
+        self.after_store: Callable[[Message], Awaitable[None]] | None = None
         self.staging: Path | None = None
         self._failed: list[tuple[str, list[Message], int]] = []  # batches to retry
         self._batch_since: dict[str, float] = {}
@@ -116,6 +121,8 @@ class Pipeline:
             return
         if is_new and self.library is not None:
             await self._file_attachments(message)
+        if is_new and self.after_store is not None and message.attachments:
+            await self.after_store(message)
 
         flags = screen(message.text)
         for note in self.preflags.get(message.id, []):
@@ -276,6 +283,11 @@ class Pipeline:
                 )
                 if update.alert_now and self.on_class_update is not None:
                     await self.on_class_update(update)
+            if self.on_new_work is not None and checked.verified and checked.course and not message.attachments \
+                    and routed.kind != "class_update":
+                work = new_info.from_text(self.store, message, checked.course)  # files are handled when filed
+                if work is not None:
+                    await self.on_new_work(work)
 
     async def run(self, queue: asyncio.Queue[Message | None]) -> None:
         while (message := await queue.get()) is not None:

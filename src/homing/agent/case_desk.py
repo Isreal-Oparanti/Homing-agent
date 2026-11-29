@@ -10,6 +10,7 @@ See docs/steps/16-cases.md.
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 from datetime import datetime, timedelta
 
@@ -70,6 +71,8 @@ class CaseDesk:
         self.trace = trace
         self.queue: asyncio.Queue[int] = asyncio.Queue()
         self._queued: set[int] = set()
+        self._running: int | None = None
+        self._pending: dict[int, list[tuple[int, dict, str]]] = {}  # new information for the case that's running
 
     def _enqueue(self, case_id: int) -> None:
         if case_id not in self._queued:
@@ -98,12 +101,39 @@ class CaseDesk:
                 self.store.update_case(case["id"], self.clock.now(), status="closed",
                                        reason=f"the deadline is {deadline['status']}")
             return
-        if change.confirmed:
-            return  # the same date, now confirmed: the kit already fits it, so no re-run and no tokens
+        if change.confirmed or change.rumour:
+            return  # the same date as before: the kit already fits it, so no re-run and no tokens
         if case["status"] in ("ready", "blocked", "failed", "stopped"):
             why = f"the deadline changed (now {change.decision.status})"
             self.store.update_case(case["id"], self.clock.now(), status="stale", reason=why)
             self._enqueue(case["id"])
+
+    def add_work(self, deadline_id: int, note: dict | None, why: str) -> bool:
+        """New information for this deadline (the assignment question, a brief): code puts its words in the
+        kit's notebook, so the kit has them whatever the planner does, and the case runs again to build on them.
+        True if the kit will have it; False if there's no kit to add it to, or nothing readable (a photo)."""
+        if note is None:
+            return False
+        deadline = self.store.deadline(deadline_id)
+        case = self.store.case_for_deadline(deadline_id)
+        if case is None:
+            if not wants_case(deadline, self.clock.now(), _last_claim_at(self.store, deadline_id)):
+                return False
+            case_id = self.open_for(deadline)
+            case = self.store.case(case_id)
+        if case["status"] == "closed":
+            return False
+        notebook = json.loads(case["notebook"])
+        if any(old["kind"] == note["kind"] and old["quote"] == note["quote"] for old in notebook):
+            return True
+        if case["status"] == "working" or case["id"] == self._running:
+            # The running case holds its own notebook and would write over this one: add it when it's done.
+            self._pending.setdefault(case["id"], []).append((deadline_id, note, why))
+            return True
+        notebook.append({**note, "n": len(notebook) + 1})
+        self.store.update_case(case["id"], self.clock.now(), notebook=notebook, status="stale", reason=why)
+        self._enqueue(case["id"])
+        return True
 
     def sweep(self) -> list[int]:
         """At start: open a case for every deadline that wants one and has none, and pick up cases the
@@ -152,6 +182,7 @@ class CaseDesk:
 
     async def _run_one(self, case_id: int) -> None:
         self._queued.discard(case_id)
+        self._running = case_id
         try:
             await self.runner.run(case_id)
         except (BudgetExceeded, asyncio.CancelledError):
@@ -161,3 +192,7 @@ class CaseDesk:
             if self.trace is not None:
                 self.trace.emit("case_blocked", f"case {case_id} failed: {repr(error)[:160]}", case_id=case_id,
                                 status="failed")
+        finally:
+            self._running = None
+        for deadline_id, note, why in self._pending.pop(case_id, []):  # what arrived while it ran
+            self.add_work(deadline_id, note, why)
