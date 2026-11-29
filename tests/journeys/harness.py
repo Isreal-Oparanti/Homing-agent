@@ -112,6 +112,8 @@ class Journey:
     setup: Callable[[Store, Path], None] | None = None
     planner: list[dict] = field(default_factory=list)
     works: dict[str, str] = field(default_factory=dict)  # for the work check: words -> "question", "brief"…
+    photo: tuple[str, str] = ("no_text", "")  # what the model reads on any photo: (kind, text)
+    asks: dict[str, tuple[str, str]] = field(default_factory=dict)  # question words -> (answer, a word in the facts)
     run: Callable[["Journey", Path], "asyncio.Future"] | None = None  # a journey that needs its own runner
 
 
@@ -128,10 +130,13 @@ _MESSAGE = re.compile(r'<message n="(\d+)"[^>]*>\n(.*?)\n</message>', re.S)
 
 
 class FakeModel:
-    def __init__(self, labels: dict[str, Label], planner: list[dict], works: dict[str, str] | None = None) -> None:
+    def __init__(self, labels: dict[str, Label], planner: list[dict], works: dict[str, str] | None = None,
+                 photo: tuple[str, str] = ("no_text", ""), asks: dict[str, tuple[str, str]] | None = None) -> None:
         self.labels = sorted(labels.items(), key=lambda item: -len(item[0]))  # longest match wins
         self.planner = list(planner)
         self.works = sorted((works or {}).items(), key=lambda item: -len(item[0]))
+        self.photo = photo
+        self.asks = asks or {}
         self.calls: list[str] = []
 
     @staticmethod
@@ -164,6 +169,17 @@ class FakeModel:
             if key:
                 return self._reply({"verdict": "the_work", "part": part, "quote": key})
             return self._reply({"verdict": "unrelated", "part": "none", "quote": ""})
+        if name == "photo_text":
+            return self._reply({"kind": self.photo[0], "text": self.photo[1]})
+        if name == "ask_answer":
+            question = re.search(r"<question>\n(.*?)\n</question>", text, re.S)
+            question = question.group(1) if question else ""
+            for words, (answer, keyword) in self.asks.items():
+                if words.lower() in question.lower():
+                    ids = [m.group(1) for m in re.finditer(r"^\[(F\d+)\] (.*)$", text, re.M)
+                           if keyword.lower() in m.group(2).lower()][:2]
+                    return self._reply({"found": bool(ids), "answer": answer if ids else "", "facts": ids})
+            return self._reply({"found": False, "answer": "", "facts": []})
         return httpx.Response(400, json={"error": f"unexpected request {name}"})
 
 
@@ -262,7 +278,7 @@ def prepare(journey: Journey, home: Path) -> None:
 async def run_journey(journey: Journey, home: Path) -> Result:
     prepare(journey, home)
     telegram = FakeTelegram(journey.posts)
-    model = FakeModel(journey.labels, journey.planner, journey.works)
+    model = FakeModel(journey.labels, journey.planner, journey.works, journey.photo, journey.asks)
     budget = sum(post.wait for post in journey.posts) + 60
     try:
         outcome = await asyncio.wait_for(run_live(

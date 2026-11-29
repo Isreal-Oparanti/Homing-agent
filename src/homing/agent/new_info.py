@@ -27,7 +27,7 @@ from pathlib import Path
 
 from homing.agent.case_desk import STUDY_WORK
 from homing.agent.deadlines import item_for
-from homing.llm.gateway import Gateway, ModelError
+from homing.llm.gateway import BudgetExceeded, Gateway, ModelError
 from homing.privacy import Masker
 from homing.records import Message
 from homing.store.repo import Store
@@ -42,6 +42,20 @@ INSTRUCTION = re.compile(
 WORK_WORDS = re.compile(r"\b(assignment|question|questions|brief|test|exam|quiz|project|essay|tutorial)\b",
                         re.IGNORECASE)
 NUMBERED = re.compile(r"\b(q\s?\d+|question \d+|\(?[a-e]\)|\d+[.)])\s", re.IGNORECASE)
+# Past questions from earlier years help the kit (the planner files them as past questions), but they aren't this
+# work's question: "CSC505 PQ 2024.pdf" was announced as "new details on the test" in the demo.
+PAST = re.compile(r"\b(pq|pqs|past\s*(questions?|papers?|exams?)|previous\s*years?)\b", re.IGNORECASE)
+_YEAR = re.compile(r"\b(20\d{2})\b")
+
+
+def _past(text: str, deadline) -> bool:
+    if PAST.search(text):
+        return True
+    due = deadline["planning_due_at"] or ""
+    years = {int(y) for y in _YEAR.findall(text)}
+    return bool(years) and bool(due) and max(years) < int(due[:4])
+
+
 # Someone asking for it isn't it: "who has the assignment question?", "pls send the brief".
 ASKING = re.compile(r"^\s*(who|whoever|anyone|any1|has anyone|does anyone|can someone|pls|please|abeg|biko|"
                     r"send|drop)\b|\?\s*$", re.IGNORECASE)
@@ -85,6 +99,10 @@ class NewWork:
     material_id: int | None = None
     sure: bool = True  # False: "might be"; told, but not added to the kit
     why: str = "named"
+
+
+def is_photo(path: Path | None) -> bool:
+    return path is not None and path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
 
 
 def _work(item: str) -> str:
@@ -178,6 +196,8 @@ async def judge(gateway: Gateway | None, model: str, masker: Masker | None, dead
             max_tokens=2000,
             messages=[{"role": "system", "content": WORK_PROMPT.format(work=work)},
                       {"role": "user", "content": f"<message>\n{text}\n</message>"}])
+    except BudgetExceeded:
+        raise  # the run's budget stops everything; it's never swallowed as "not the work"
     except ModelError:
         return ""
     data = answer.data
@@ -194,6 +214,8 @@ async def detect_text(store: Store, message: Message, course: str, gateway: Gate
     lead = best_lead(store, message, course, text)
     if lead is None or any(c["message_id"] == message.id for c in store.claims_for(lead.deadline["id"])):
         return None  # nothing open to attach it to, or it's the message that set the date
+    if _past(text, lead.deadline):
+        return None  # last year's questions: the kit uses them as past questions, but they aren't this work
     if gateway is not None:
         # Keywords can't tell "explain the causes of deadlock" (the work) from "somebody explain the
         # assignment to me" (talk about it). Reading can: the model decides, and code checks its answer.
@@ -216,7 +238,7 @@ async def detect_file(store: Store, message: Message, material_id: int, name: st
     said = f"{name_words(name)} {caption}".strip()
     material = store.material(material_id)
     lead = best_lead(store, message, material["course"] or course_from_name(said), said)
-    if lead is None:
+    if lead is None or _past(said, lead.deadline):
         return None
     pages = store.pages_of(material_id)
     first = " ".join((pages[0].text if pages else "").split())[:400]
@@ -224,6 +246,8 @@ async def detect_file(store: Store, message: Message, material_id: int, name: st
     sure = lead.why == "reply" or (named and lead.why in ("named", "group", "recent"))
     if not sure and first and lead.why == "recent":
         sure = bool(await judge(gateway, model, masker, lead.deadline, first, message.sender))
+        if not sure:
+            return None  # its words were read, and they show it isn't the work (a joke, a timetable…)
     if not sure and lead.why != "recent":
         return None  # in the course's group with nothing linking it to the work: likely something else
     words = first or caption
@@ -240,7 +264,8 @@ def note_for(work: NewWork, who: str) -> dict | None:
     if not work.sure or not work.readable or not work.words:
         return None
     if work.material_id is not None:
-        return {"kind": "scope", "text": "", "quote": work.words, "label": f"{work.path.name}, page 1",
+        where = "read from the photo" if is_photo(work.path) else "page 1"
+        return {"kind": "scope", "text": "", "quote": work.words, "label": f"{work.path.name}, {where}",
                 "source": {"material_id": work.material_id, "pages": [1], "quote_page": 1}}
     return {"kind": "scope", "text": "", "quote": work.words, "label": who,
             "source": {"message_id": work.message.id}}

@@ -71,9 +71,12 @@ def work_out(work, tz, now: datetime, *, added: bool, reps=(), trusted=()) -> st
     if work.path is None:
         lines += [posted(source, tz, now, reps, trusted, what="posted it"), quote(work.words)]
     else:
-        kind = "a photo" if work.path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") else "a file"
-        lines.append(posted(source, tz, now, reps, trusted, what=f"posted it as {kind}").rstrip(":") + ". Here it is 👇")
+        photo = work.path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
+        lines.append(posted(source, tz, now, reps, trusted, what=f"posted it as {'a photo' if photo else 'a file'}")
+                     .rstrip(":") + ". Here it is 👇")
         if work.readable and work.words:
+            if photo:  # code can't check a photo's words against the photo: say whose reading it is
+                lines.append("What I read from the photo:")
             lines.append(quote(work.words))
     if not work.readable:
         lines += ["", f"I can't read photos yet, so open it to see the {thing}."]

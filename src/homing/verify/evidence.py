@@ -97,9 +97,12 @@ def claim_weights(claims: list[Evidence]) -> tuple[dict[int, int], dict[int, int
     """(weights with the newest-claim bonus, weights without it)."""
     base = {c.claim_id: _base_weight(c, claims) for c in claims}
     full = dict(base)
-    if len(claims) > 1:
-        newest = max(c.sent_at for c in claims)
-        for c in claims:
+    # A lone, unbacked "it's cancelled" can't move the date, so it can't take the newest claim's bonus
+    # either: in the demo it took it from the rep's update and re-opened a settled date (29 Nov).
+    counted = [c for c in claims if not (c.cancels and not c.from_official and not c.has_document)]
+    if len(counted) > 1:
+        newest = max(c.sent_at for c in counted)
+        for c in counted:
             if c.sent_at == newest:
                 full[c.claim_id] += 1
     return full, base
@@ -112,6 +115,11 @@ def decide(claims: list[Evidence], now: datetime) -> Decision:
         if claim.position is not None:
             groups.setdefault(claim.position, []).append(claim)
 
+    # Who spoke last. When it's the rep or the official group, their side wins a tie: their newest word
+    # (often passing on the lecturer's change) replaces the older claims, an older document included.
+    counted = [c for c in claims if not (c.cancels and not c.from_official and not c.has_document)]
+    newest_at = max((c.sent_at for c in counted), default=None)
+    last_word = {c.position for c in counted if c.from_official and c.sent_at == newest_at}
     positions = sorted(
         (
             Position(
@@ -124,7 +132,7 @@ def decide(claims: list[Evidence], now: datetime) -> Decision:
             )
             for key, members in groups.items()
         ),
-        key=lambda p: (-p.weight, p.due_at or datetime.max.replace(tzinfo=now.tzinfo)),
+        key=lambda p: (-p.weight, p.key not in last_word, p.due_at or datetime.max.replace(tzinfo=now.tzinfo)),
     )
     if not positions:
         return Decision("undated", None, None, (), weights, "No claim gives a date that can be read.")
@@ -175,11 +183,12 @@ def decide(claims: list[Evidence], now: datetime) -> Decision:
         official_update = any(
             by_id[i].from_official and by_id[i].sent_at > newest_rival for i in top.claim_ids
         )
-        if (margin >= SETTLE_MARGIN and (not less_work or top.backed)) or (official_update and margin > 0):
+        if (margin >= SETTLE_MARGIN and (not less_work or top.backed)) or (official_update and margin >= 0):
             status = CANCELLED if top.key == CANCELLED else "settled"
             settled = top.due_at
             if official_update and margin < SETTLE_MARGIN:
-                reason = "The rep or the official channel spoke after everyone else, and their side is heavier."
+                reason = ("The rep or the official channel spoke after everyone else, and their side is at least "
+                          "as heavy.")
             else:
                 reason = f"The strongest claim outweighs the rest by {margin}."
                 if less_work:

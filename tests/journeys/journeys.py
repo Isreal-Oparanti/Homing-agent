@@ -145,6 +145,19 @@ def check_a9(r: Result) -> list[str]:
     return p
 
 
+def check_a11(r: Result) -> list[str]:
+    p: list[str] = []
+    rumour = next((t for t in r.sent if "someone says it's cancelled" in t), None)
+    need(p, rumour is not None, "the cancellation rumour wasn't mentioned")
+    if rumour:
+        need(p, "keep preparing for Fri" in rumour, "the rumour message names the wrong date (the rep settled Friday)")
+    store = store_of(r)
+    test = next(d for d in store.all_deadlines() if d["course"] == "CSC 505" and d["item"] == "test")
+    store.close()
+    need(p, test["status"] == "settled", f"a lone rumour re-opened the settled date (now {test['status']})")
+    return p
+
+
 def check_a10(r: Result) -> list[str]:
     p: list[str] = []
     cancelled = r.find("❌ CSC 505 Test is cancelled")
@@ -390,20 +403,56 @@ def check_e7(r: Result) -> list[str]:
     return p
 
 
-# F. Asking Homing
+# F. Asking Homing: an answer starts with 💬, quotes its source, and never makes anything up
+
+def answer_to(r: Result) -> str | None:
+    return next((t for t in r.sent if t.startswith("💬")), None)
+
 
 def check_f1(r: Result) -> list[str]:
     p: list[str] = []
-    answer = [t for t in r.sent[-3:] if "Hall C" in t and not t.startswith(("🏫", "📌", "📝", "🔄", "📚"))]
-    need(p, bool(answer), "the student's question 'where is CSC 505 tomorrow?' got no answer")
+    answer = answer_to(r)
+    need(p, answer is not None, "the student's question 'where is CSC 505 tomorrow?' got no answer")
+    if answer:
+        need(p, "Hall C" in answer, "the answer doesn't say Hall C")
+        need(p, "Ada Okafor (rep) posted this" in answer and "It's from the rep" in answer,
+             "the answer doesn't say who said it, or that the rep confirmed it")
+    return p
+
+
+def check_f2(r: Result) -> list[str]:
+    p: list[str] = []
+    answer = answer_to(r)
+    need(p, answer is not None, "'when is the CSC 505 test due?' got no answer")
+    if answer:
+        need(p, TEST_THU in answer, "the answer doesn't quote the rep's message")
+        need(p, "It's from the rep, so it's confirmed" in answer, "the answer doesn't say it's confirmed")
     return p
 
 
 def check_f3(r: Result) -> list[str]:
     p: list[str] = []
-    # An answer to the student's question, not an alert or kit message that happens to quote the question.
-    answer = [t for t in r.sent if "deadlock prevention" in t and not t.startswith(("📌", "📝", "🔄", "📚"))]
-    need(p, bool(answer), "the student's question about the assignment got no answer")
+    answer = answer_to(r)
+    need(p, answer is not None, "the student's question about the assignment got no answer")
+    if answer:
+        need(p, "deadlock prevention" in answer, "the answer doesn't quote the question")
+    return p
+
+
+def check_f4(r: Result) -> list[str]:
+    p: list[str] = []
+    answer = answer_to(r)
+    need(p, answer is not None, "the question got no answer at all")
+    if answer:
+        need(p, "haven't seen anything about that" in answer, "didn't say plainly that it knows nothing about it")
+    return p
+
+
+def check_photo_question(r: Result) -> list[str]:
+    p = check_question_out(r, file_expected=".jpg", words="Define deadlock")
+    out = r.find(OUT)
+    if out:
+        need(p, "from the photo" in out, "doesn't say the words were read from the photo")
     return p
 
 
@@ -417,6 +466,8 @@ def setup_c6(store: Store, home: Path) -> None:
 
 
 C6_POST = "TPD 501 test is next week Wednesday by 11am, it covers modules 1 to 3"
+SHEET = ("CSC 515: Operating Systems\nAssignment 3\nAnswer ALL questions. Submit by Friday, 10am.\n"
+         "Q1. Define deadlock and give one example.\nQ2. State the four Coffman conditions.")
 SLIDES = pdf_bytes("CSC 505 Week 3 slides.pdf", ["Process scheduling", "Round robin gives each process a turn."])
 QUESTION_PDF = pdf_bytes("CSC515 Assignment 3.pdf", [QUESTION])
 
@@ -457,6 +508,19 @@ JOURNEYS: list[Journey] = [
             {TEST_THU: TEST_LABEL,
              "the CSC 505 test is cancelled o": Label("change", "CSC 505", "the CSC 505 test is cancelled", "",
                                                       "unknown", "less_work")}, check_a9),
+    Journey("A11", "A rumour after the rep settled a dispute", "Must",
+            [Post(REP, TEST_THU), Post(KEMI, "Dr Ade said in class today that the CSC 505 test is now Friday"),
+             Post(REP, "Update from Dr Ade: the CSC 505 test has moved to Friday"),
+             Post(TOLU, "I heard the CSC 505 test is cancelled")],
+            {TEST_THU: TEST_LABEL,
+             "Dr Ade said in class today that the CSC 505 test is now Friday": Label(
+                 "change", "CSC 505", "Dr Ade said in class today that the CSC 505 test is now Friday", "Friday",
+                 "first_hand", "less_work"),
+             "Update from Dr Ade: the CSC 505 test has moved to Friday": Label(
+                 "change", "CSC 505", "Update from Dr Ade: the CSC 505 test has moved to Friday", "Friday",
+                 "passed_on", "less_work"),
+             "I heard the CSC 505 test is cancelled": Label("change", "CSC 505", "CSC 505 test is cancelled", "",
+                                                            "passed_on", "less_work")}, check_a11),
     Journey("A10", "The rep cancels it", "Should", [Post(REP, TEST_THU), Post(REP, "The CSC 505 test is cancelled")],
             {TEST_THU: TEST_LABEL,
              "The CSC 505 test is cancelled": Label("change", "CSC 505", "The CSC 505 test is cancelled", "",
@@ -581,17 +645,38 @@ JOURNEYS: list[Journey] = [
             {TEST_THU: TEST_LABEL}, check_e4),
     Journey("E5", "The daily alert limit is reached", "Must", [Post(REP, TEST_THU)], {TEST_THU: TEST_LABEL}, check_e5,
             setup=setup_e5),
-    # F
-    Journey("F1", "The student asks where a class is", "Later",
+    # C, part 3: photos are read
+    Journey("C22", "A photo of the sheet, captioned", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "assignment question 👇", photo=PHOTO)], {A3_DUE: A3_LABEL},
+            check_photo_question, photo=("assignment", SHEET), works={"Define deadlock": "question"}),
+    Journey("C23", "A photo of the sheet, no caption", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "", photo=PHOTO)], {A3_DUE: A3_LABEL},
+            check_photo_question, photo=("assignment", SHEET), works={"Define deadlock": "question"}),
+    Journey("C24", "A joke photo right after", "Must",
+            [Post(REP, A3_DUE), Post(TOLU, "", photo=PHOTO)], {A3_DUE: A3_LABEL}, check_nothing_about_the_question,
+            photo=("other", "me when the lecturer gives assignment on Friday")),
+    Journey("C25", "Last year's past questions, right after", "Must",
+            [Post(REP, A3_DUE), Post(FEMI, "CSC 515 2024 assignment questions", file=("CSC515 PQ 2024.pdf", QUESTION_PDF))],
+            {A3_DUE: A3_LABEL}, check_nothing_about_the_question, works={"deadlock prevention": "question"}),
+    # F. Asking Homing
+    Journey("F1", "The student asks where a class is", "Must",
             [Post(TOLU, MOVED_C), Post(REP, "Yes, CSC 505 tomorrow is in Hall C"),
              Post("Student", "where is CSC 505 tomorrow?", student=True)],
             {MOVED_C: class_label(MOVED_C),
-             "Yes, CSC 505 tomorrow is in Hall C": class_label("Yes, CSC 505 tomorrow is in Hall C")}, check_f1),
-    Journey("F3", "The student asks if the question is out", "Later",
+             "Yes, CSC 505 tomorrow is in Hall C": class_label("Yes, CSC 505 tomorrow is in Hall C")}, check_f1,
+            asks={"where is CSC 505": ("CSC 505 tomorrow is in Hall C, not HSLT B.", "Yes, CSC 505 tomorrow is in Hall C")}),
+    Journey("F2", "The student asks when a test is, and if it's confirmed", "Must",
+            [Post(REP, TEST_THU), Post("Student", "when is the CSC 505 test, is it confirmed?", student=True)],
+            {TEST_THU: TEST_LABEL}, check_f2,
+            asks={"CSC 505 test": ("The CSC 505 test is on Thursday at 10am, and the rep said it.", TEST_THU)}),
+    Journey("F3", "The student asks if the question is out", "Must",
             [Post(REP, A3_DUE), Post(FEMI, QUESTION),
              Post("Student", "has anyone posted the CSC 515 assignment question?", student=True)],
             {A3_DUE: A3_LABEL, QUESTION: Label("detail", "CSC 515", QUESTION, "", "first_hand")}, check_f3,
-            works={QUESTION: "question"}),
+            works={QUESTION: "question"},
+            asks={"assignment question": ("Yes, Femi Bello posted it.", "deadlock prevention")}),
+    Journey("F4", "The student asks about something nobody said", "Must",
+            [Post("Student", "is there a CPE 517 test?", student=True)], {}, check_f4),
 ]
 
 

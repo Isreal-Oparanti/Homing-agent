@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from homing.agent import class_updates
 from homing.agent import messages as student_messages  # 'messages' is a list in run_replay
 from homing.agent.alerts import alert_if_needed
+from homing.agent.arrivals import Arrivals
 from homing.agent.briefs import run_briefs
 from homing.agent.case_desk import CaseDesk
 from homing.agent.cases import CaseRunner
@@ -134,6 +135,13 @@ async def run_replay(
                                                       trusted=store.get_profile("trusted", [])), kind="alert")
 
     pipeline.on_class_update = tell_class_update
+    # The assignment question arriving (text, a file or a photo), as in a live run. Cases run inline.
+    arrivals = Arrivals(store, gateway, read_model=settings.model_judge, check_model=settings.model_sort,
+                        masker=pipeline.masker, notifier=notifier, desk=desk, library_root=settings.library_dir,
+                        tz=tz, clock=clock, trace=trace, after_add=desk.run_queued if desk is not None else None)
+    if gateway is not None:
+        pipeline.on_new_work = arrivals.tell
+        pipeline.on_filed = arrivals.filed
     pipeline.staging = settings.home / "incoming"
     queue: asyncio.Queue[Message | None] = asyncio.Queue(maxsize=500)
     feeder = asyncio.create_task(

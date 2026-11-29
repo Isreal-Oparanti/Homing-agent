@@ -114,6 +114,10 @@ def build_parser() -> argparse.ArgumentParser:
     watch.add_argument("--all", action="store_true", help="Also show every message as it arrives")
     watch.add_argument("--once", action="store_true", help="Print what's there and stop, without following")
 
+    ask = commands.add_parser("ask", help="Ask Homing, as on Telegram: 'where is CSC 505 tomorrow?'")
+    ask.add_argument("question", nargs="+")
+    ask.add_argument("--mock", action="store_true", help="Use only recorded answers: no key, no cost")
+
     stop = commands.add_parser("stop", help="The kill switch: stop any running agent now.")
     stop.add_argument("--clear", action="store_true", help="Turn the kill switch off so runs can start again.")
     return parser
@@ -176,6 +180,10 @@ def main(argv: list[str] | None = None) -> int:
         return agent.watch(args.trace, show_all=args.all, once=args.once)
     if args.command == "stop":
         return agent.stop(clear=args.clear)
+    if args.command == "ask":
+        from homing.commands.ask import ask as ask_command
+
+        return ask_command(" ".join(args.question), mock=args.mock)
     return 2
 
 

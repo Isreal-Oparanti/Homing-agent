@@ -1,7 +1,6 @@
 # Student journeys: what Homing must do, written before testing
 
-> **Latest result (29 Nov, night): 47 of 49 pass, and every Must passes (42 of 42).** That includes C10–C21: the assignment question in the words people really use.
-> - **The two fails are F1 and F3** (asking Homing a question). They aren't built, by decision 4: Musts first.
+> **Latest result (29 Nov, night): 56 of 56 pass, and every Must passes (51 of 51).** That includes the question in real wordings (C10–C21), photos read (C22–C25) and asking Homing (F1–F4): see [step 23](steps/23-photos-asking-demo.md).
 > - **The harness fakes the model.** Whether the real model tells the question apart from talk about it is checked separately: `uv run python -m tests.journeys.model_check` (results in step 22).
 > - **Not automated yet:** D3, E3, E6 and E7. They aren't in the scorecard, so they don't count as passing.
 > - **Full results**, with every message the student got: [tests/journeys/SCORECARD.md](../tests/journeys/SCORECARD.md).
@@ -101,6 +100,17 @@ After C2–C4 passed, 15 realistic wordings were run through the code, and only 
 | C20 | In **CSC 515 Group**: "Assignment: Discuss the causes of deadlock" | **📝 The CSC 515 Assignment 3 question is out**: the group is CSC 515's | silence | Should |
 | C21 | "CSC 515 assignment, somebody explain it to me abeg" | Nothing: it names the work and says "explain", but it's talk about it | "the question is out" | Must |
 
+### C, part 3: photos are read (added 29 Nov, night)
+
+The model was checked on a made-up assignment sheet: it copied every line exactly. A photo's words are the one thing code can't check word for word against the source, so they're always marked "read from the photo", and the photo itself is always sent too.
+
+| # | What happens | What the student should get | Must never | Priority |
+|---|---|---|---|---|
+| C22 | A photo of the assignment sheet, captioned "assignment question 👇" | **📝 The CSC 515 Assignment 3 question is out**, the sheet's words quoted and marked as read from the photo, the photo sent, and the words added to the kit | words that aren't on the photo | Must |
+| C23 | The same photo with **no caption**, right after the due date | The same: once read, it's clearly the question, so not "might be" | "might be" when the words say it | Must |
+| C24 | A photo of a joke ("me when the lecturer gives assignment on Friday"), right after the due date | Nothing about the question: the words show it isn't it | "the question is out"; "might be" | Must |
+| C25 | "CSC515 PQ 2024.pdf", captioned "CSC 515 2024 assignment questions", right after the due date | Nothing about the question: last year's questions help the kit as past questions, but they aren't this work (the demo once announced them as "new details on the test") | "the question is out" | Must |
+
 ## D. Briefs
 
 | # | What happens | What the student should get | Priority | Today |
@@ -131,6 +141,13 @@ Your problem statement includes "getting contextual clarification from the group
 | F1 | The student messages the bot: "where is CSC 505 tomorrow?" | "Hall C, from the rep today at 8:20pm (your timetable says HSLT B)", with the quote | see decision 4 | **not built** |
 | F2 | "When is the CSC 515 assignment due, and is it confirmed?" | The date, who said it, and whether the rep or official group confirmed it | see decision 4 | **not built** |
 | F3 | "Has anyone posted the CSC 515 assignment question?" | Yes, with the file or quote and who posted it, or "No, I haven't seen it in any of your groups" | see decision 4 | **not built** |
+| F4 | "Is there a CPE 517 test?" when nothing was said about one | "I haven't seen anything about that in your groups", never a made-up answer | Must, once F is built | **not built** |
+| F5 | A judge, in the terminal after the demo: `homing --home .homing-demo ask "…"` | The same answer as the bot would give, with no key needed for the demo's own questions | Should | **not built** |
+
+**How answers stay true** (when F is built):
+- **Code gathers the facts**: the timetable, class updates, deadlines with their claims, the question once it's out, and files.
+- **The model only picks** which facts answer the question, and writes one short sentence.
+- **Code renders every quote and source itself**, and drops the model's sentence if it mentions a time, venue, course or date that's not in the facts it picked.
 
 ---
 

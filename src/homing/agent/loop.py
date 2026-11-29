@@ -88,6 +88,9 @@ class Pipeline:
         # Live runs: download and file a message's attachments, called only once the message is stored
         # (a file points at its message, so filing first broke the database and stopped the run).
         self.after_store: Callable[[Message], Awaitable[None]] | None = None
+        # Files filed for a message, checked (arrivals.py) when that message is sorted, in posting order.
+        self.filed: dict[str, list[tuple[int, str]]] = defaultdict(list)
+        self.on_filed: Callable[[Message, int, str], Awaitable[None]] | None = None
         self.staging: Path | None = None
         self._failed: list[tuple[str, list[Message], int]] = []  # batches to retry
         self._batch_since: dict[str, float] = {}
@@ -163,6 +166,7 @@ class Pipeline:
             except (GuardBlocked, OSError, ValueError, KeyError, RuntimeError, zipfile.BadZipFile) as error:
                 self.trace.emit("file_failed", str(error)[:200], message_id=message.id, name=name)
                 continue
+            self.filed[message.id].append((filed.material_id, name))
             if filed.status != "repeat" and filed.reading is not None and filed.reading.status == "read" \
                     and self.note_taker is not None:
                 await self.note_taker(filed.material_id)
@@ -289,6 +293,9 @@ class Pipeline:
                                                   self.gateway, self.sort_model, self.masker)
                 if work is not None:
                     await self.on_new_work(work)
+            for material_id, name in self.filed.pop(message.id, []):  # its files, now the messages before it are in
+                if self.on_filed is not None:
+                    await self.on_filed(message, material_id, name)
 
     async def run(self, queue: asyncio.Queue[Message | None]) -> None:
         while (message := await queue.get()) is not None:

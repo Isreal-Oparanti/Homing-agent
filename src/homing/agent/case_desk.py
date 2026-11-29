@@ -130,7 +130,12 @@ class CaseDesk:
             # The running case holds its own notebook and would write over this one: add it when it's done.
             self._pending.setdefault(case["id"], []).append((deadline_id, note, why))
             return True
-        notebook.append({**note, "n": len(notebook) + 1})
+        # What was missing may be exactly what just arrived ("the questions weren't found"): those notes go, and the
+        # case runs again, so it says again whatever is still missing. Kept, they'd contradict the kit's new line.
+        notebook = [old for old in notebook if old["kind"] != "missing"]
+        notebook.append({**note})
+        for n, old in enumerate(notebook, start=1):
+            old["n"] = n
         self.store.update_case(case["id"], self.clock.now(), notebook=notebook, status="stale", reason=why)
         self._enqueue(case["id"])
         return True

@@ -154,3 +154,13 @@ def student_command(update: dict[str, Any], student_id: str) -> str | None:
     text = (message.get("text") or "").strip().lower()
     command = text.split()[0].split("@")[0] if text.startswith("/") else ""
     return command if command in ("/stop", "/status", "/brief", "/start") else None
+
+
+def student_question(update: dict[str, Any], student_id: str) -> str | None:
+    """A question the student sent the bot privately ("where is CSC 505 tomorrow?"); None for anything else.
+    Nobody else can ask, and Homing never answers in a group."""
+    message = update.get("message") or {}
+    if message.get("chat", {}).get("type") != "private" or str(message.get("from", {}).get("id")) != str(student_id):
+        return None
+    text = (message.get("text") or "").strip()
+    return text if text and not text.startswith("/") else None

@@ -185,7 +185,10 @@ class CaseRunner:
 
     async def _close(self, case_id, deadline, name, notebook, plan, history, ended, reason, run, tokens) -> CaseResult:
         deadline = self.store.deadline(deadline["id"])  # the case may have changed it
-        found = any(note["kind"] != "missing" for note in notebook)
+        # A kit needs something to study from: what it covers, pages to read, the lecturer's hints, past questions.
+        # A venue or "still missing" alone isn't a kit: the demo's first CPE 517 kit said "ready" with only a stale
+        # class venue in it, and the student would have opened an empty kit.
+        found = any(note["kind"] in ("scope", "read", "hint", "past_question") for note in notebook)
         steps = len(self.store.case_steps(case_id))
         # A planner that gives up can still leave checked notes (or code added some, like the assignment question):
         # those make a kit. Only a notebook with nothing checked in it is "stuck".
@@ -202,7 +205,8 @@ class CaseRunner:
                        case_id=case_id, kit=str(md_path), pdf=str(pdf_path), why_ended=reason, tokens=tokens,
                        unchanged=unchanged)
             if not unchanged:  # a run that found nothing new doesn't message the student again
-                await self._tell_student(case_id, deadline, name, notebook, pdf_path, updated=run > 1)
+                # "updated" only if the student already had a kit; a first kit from a second run is "ready"
+                await self._tell_student(case_id, deadline, name, notebook, pdf_path, updated=before is not None)
             return CaseResult(case_id, status, len(history), tokens, md_path, reason)
         status = "failed" if ended == "failed" else "blocked"
         if not found and ended != "failed":

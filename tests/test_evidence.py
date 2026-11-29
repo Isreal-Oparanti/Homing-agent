@@ -33,6 +33,39 @@ def test_the_csc505_case_is_disputed_and_plans_for_thursday():
     assert "too close" in decision.reason and "earliest" in decision.reason
 
 
+def test_a_lone_cancellation_rumour_cannot_reopen_a_settled_date():
+    """The demo, 29 Nov: the rep settled Friday over Thursday (the rep's first word plus the course outline).
+    Then one unbacked "I heard it's cancelled" took the newest-claim bonus from the rep's update, and Thursday
+    won again. A rumour that can't move the date mustn't shift the balance either."""
+    claims = [
+        claim(1, "CSC505 course outline.pdf", 0, THU, "document", has_document=True),
+        claim(2, "rep", 5, THU, "first_hand", from_official=True),
+        claim(3, "Tolu", 30, FRI, "first_hand"),
+        claim(4, "rep", 150, FRI, from_official=True),  # Sunday: "the test has moved to Friday"
+    ]
+    assert decide(claims, NOW).status == "settled" and decide(claims, NOW).planning_due_at == FRI
+    rumour = claim(5, "Femi", 170, None, cancels=True)  # Monday: "I heard the test is cancelled"
+    decision = decide([*claims, rumour], NOW)
+    assert decision.status == "settled" and decision.planning_due_at == FRI
+
+
+def test_the_reps_newest_word_settles_a_tie_with_older_claims_and_a_document():
+    """The demo's real claims, 29 Nov: the course outline and the rep's first word say Thursday; Tolu, then the
+    rep's later "Update from Dr Ade: moved to Friday" say Friday. 5 against 5. The rep spoke after everyone else,
+    passing on the lecturer's change, which replaces the older outline: that settles it."""
+    claims = [
+        claim(4, "CSC505 course outline.pdf", -170, THU, "document", has_document=True),
+        claim(1, "Ada Okafor", 8, THU, "first_hand", from_official=True, lecturer_quoted=True),
+        claim(3, "Tolu Martins", 27, FRI, "first_hand", lecturer_quoted=True),
+        claim(5, "Ada Okafor", 153, FRI, from_official=True, lecturer_quoted=True),
+    ]
+    decision = decide(claims, NOW)
+    assert decision.status == "settled" and decision.planning_due_at == FRI
+    rumour = claim(7, "Femi Adeyemi", 176, None, cancels=True)
+    decision = decide([*claims, rumour], NOW)
+    assert decision.status == "settled" and decision.planning_due_at == FRI  # and a lone rumour changes nothing
+
+
 def test_the_rep_confirming_friday_settles_it():
     claims = [
         claim(1, "rep", 5, THU, from_official=True),

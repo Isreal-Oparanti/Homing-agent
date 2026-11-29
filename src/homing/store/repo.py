@@ -135,6 +135,11 @@ class Store(DeadlinesStore, LibraryStore, CasesStore, ModelsStore):
     def delivery_texts(self) -> list[str]:
         return [row[0] for row in self._conn.execute("SELECT text FROM deliveries")]
 
+    def latest_message_at(self) -> datetime | None:
+        """When the newest message from a group was sent (a library page doesn't count)."""
+        row = self._conn.execute("SELECT MAX(sent_at) FROM messages WHERE source != 'library'").fetchone()
+        return datetime.fromisoformat(row[0].replace("Z", "+00:00")) if row and row[0] else None
+
     def is_sorted(self, message_id: str) -> bool:
         return (
             self._conn.execute("SELECT 1 FROM sortings WHERE message_id = ?", (message_id,)).fetchone()

@@ -66,7 +66,11 @@ class ModelsStore:
             (key, json.dumps(value, ensure_ascii=False), iso(created_at)),
         )
 
-    def cache_entries(self) -> list[tuple[str, Any]]:
-        """Every cached answer, oldest first (for recording the demo)."""
-        rows = self._conn.execute("SELECT cache_key, response FROM model_cache ORDER BY created_at").fetchall()
+    def cache_entries(self, *, used_only: bool = False) -> list[tuple[str, Any]]:
+        """Cached answers, oldest first (for recording the demo). used_only: only those a call in this store
+        actually asked for, so a re-recording drops answers to questions the demo no longer asks."""
+        sql = "SELECT cache_key, response FROM model_cache"
+        if used_only:
+            sql += " WHERE cache_key IN (SELECT cache_key FROM model_calls WHERE cache_key IS NOT NULL)"
+        rows = self._conn.execute(sql + " ORDER BY created_at").fetchall()
         return [(row[0], json.loads(row[1])) for row in rows]

@@ -14,7 +14,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from homing.agent import messages, new_info, replies
+from homing.agent import ask, messages, replies
+from homing.agent.arrivals import Arrivals
 from homing.agent.alerts import alert_if_needed
 from homing.agent.briefs import morning, run_briefs
 from homing.agent.case_desk import CaseDesk
@@ -28,7 +29,7 @@ from homing.clock import RealClock
 from homing.config import Settings
 from homing.llm.gateway import BudgetExceeded, Gateway
 from homing.records import Message
-from homing.sources.telegram import TelegramClient, TelegramError, student_command, to_message
+from homing.sources.telegram import TelegramClient, TelegramError, student_command, student_question, to_message
 from homing.store.repo import Store
 from homing.tools.calendar import Calendar
 from homing.tools.library import Library, course_from_name
@@ -161,28 +162,11 @@ async def _run(settings, telegram_transport, model_transport, poll_timeout, idle
         elif command == "/brief":
             await notifier.send(morning(store, clock.now(), tz), kind="brief")
 
-    async def tell_new_work(work: new_info.NewWork) -> None:
-        """The assignment question (or a brief, or a test's details) arrived: tell the student, send the file
-        itself if it came as one, and give it to the kit."""
-        reps, trusted = store.get_profile("reps", []), store.get_profile("trusted", [])
-        who = f"{messages.who({'sender': work.message.sender}, reps, trusted)}, {work.message.channel}"
-        added = desk.add_work(work.deadline["id"], new_info.note_for(work, who),
-                              f"new information arrived from {work.message.sender}")
-        trace.emit("new_work", f"{messages.title(work.deadline['course'], work.deadline['item'])}: "
-                   f"{'new information' if work.sure else 'might be new information'} from {work.message.channel} "
-                   f"({work.why})" + (", added to the kit" if added else ""),
-                   message_id=work.message.id, deadline_id=work.deadline["id"], file=bool(work.path),
-                   readable=work.readable, added=added, sure=work.sure, lead=work.why)
-        if work.sure:
-            text = replies.work_out(work, tz, clock.now(), added=added, reps=reps, trusted=trusted)
-        else:
-            text = replies.maybe_work(work, tz, clock.now(), reps=reps, trusted=trusted)
-        if await notifier.send(text, kind="alert") and work.path is not None:
-            await notifier.send_document(work.path, root=settings.library_dir,
-                                         caption=f"{messages.title(work.deadline['course'], work.deadline['item'])}, "
-                                                 f"as {work.message.sender} posted it")
-
-    pipeline.on_new_work = tell_new_work
+    arrivals = Arrivals(store, gateway, read_model=settings.model_judge, check_model=settings.model_sort,
+                        masker=pipeline.masker, notifier=notifier, desk=desk, library_root=settings.library_dir,
+                        tz=tz, clock=clock, trace=trace)
+    pipeline.on_new_work = arrivals.tell
+    pipeline.on_filed = arrivals.filed
 
     async def file_attachments(message: Message) -> None:
         for attachment in message.attachments:
@@ -196,10 +180,7 @@ async def _run(settings, telegram_transport, model_transport, poll_timeout, idle
                 filed = library.file(path, display_name=name, course=course, message_id=message.id)
                 if filed.status != "repeat" and filed.reading is not None and filed.reading.status == "read":
                     notes_queue.put_nowait(filed.material_id)
-                work = await new_info.detect_file(store, message, filed.material_id, name, gateway,
-                                                  settings.model_sort, pipeline.masker)
-                if work is not None:
-                    await tell_new_work(work)
+                pipeline.filed[message.id].append((filed.material_id, name))  # checked when its message is sorted
             except BudgetExceeded:
                 raise
             except Exception as error:  # noqa: BLE001 - one bad file is logged and skipped; it never stops the agent
@@ -227,6 +208,12 @@ async def _run(settings, telegram_transport, model_transport, poll_timeout, idle
                 command = student_command(update, settings.student_telegram_id)
                 if command:
                     await handle_command(command)
+                    continue
+                question = student_question(update, settings.student_telegram_id)
+                if question:
+                    trace.emit("student_question", question[:120])
+                    await notifier.send(await ask.answer(store, gateway, settings.model_judge, question, clock.now(),
+                                                         tz, trace), kind="reply")
                     continue
                 message = to_message(update)
                 if message is None:
