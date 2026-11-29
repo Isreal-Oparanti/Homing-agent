@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, tzinfo
 from pathlib import Path
 
-from homing.agent import messages
+from homing.agent import messages, replies
 from homing.agent.case_tools import CaseTools, Outcome
 from homing.agent.deadlines import Change, DeadlineBook
 from homing.agent.kit import counts, write_kit
@@ -209,7 +209,7 @@ class CaseRunner:
                                reason=reason, tokens=tokens)
         self._emit("case_blocked", f"{name}: {status}, {reason}", case_id=case_id, status=status)
         if self.notifier is not None and status == "blocked":
-            await self.notifier.send(messages.case_stuck(name, reason), kind="kit")
+            await self.notifier.send(replies.case_stuck(name, reason), kind="kit")
         return CaseResult(case_id, status, len(history), tokens, None, reason)
 
     async def _tell_student(self, case_id, deadline, name, notebook, pdf_path, *, updated: bool) -> None:
@@ -220,7 +220,7 @@ class CaseRunner:
                                 self.tz, self.clock.now())
         else:
             due = "no date yet"
-        text = messages.kit_ready(name, due, deadline["status"] == "settled", counts(notebook), updated=updated,
+        text = replies.kit_ready(name, due, deadline["status"] == "settled", counts(notebook), updated=updated,
                                   attached=True, case_id=case_id)
         if await self.notifier.send(text, kind="kit"):
             await self.notifier.send_document(pdf_path, root=self.library_root, caption=f"{name}: study kit")

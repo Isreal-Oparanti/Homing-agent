@@ -14,6 +14,7 @@ to_plain() turns the same message into clean terminal text.
 from __future__ import annotations
 
 import html
+import json
 import re
 import sqlite3
 from collections.abc import Iterable, Sequence
@@ -107,6 +108,32 @@ def _strongest(claims: Sequence):
     return sorted(claims, key=lambda c: (-c["weight"], c["sent_at"]))[0]
 
 
+CONFIRMED = "✅ From a rep or the official group, so treat it as confirmed."
+UNCONFIRMED = ("⚠️ Not from a rep or the official group yet, so it isn't confirmed. I'll tell you when one of "
+               "them confirms it, or if someone gives a different date.")
+WITH_DOCUMENT = "📎 It came with a document, but it's not from a rep or the official group yet."
+
+
+def _is_official(claim, reps: Iterable[str], officials: Iterable[str]) -> bool:
+    return claim["channel"] in set(officials) or People.of(reps, ()).is_rep(claim["sender"])
+
+
+def _has_document(claim) -> bool:
+    if "attachments" not in claim.keys() or not claim["attachments"]:
+        return False
+    return any(a.get("kind") in ("document", "image") for a in json.loads(claim["attachments"]))
+
+
+def backing(claims: Sequence, reps: Iterable[str] = (), officials: Iterable[str] = ()) -> str:
+    """Who stands behind a date, said plainly, so the student knows how far to trust it."""
+    reps, officials = list(reps), list(officials)
+    if any(_is_official(c, reps, officials) for c in claims):
+        return CONFIRMED
+    if any(_has_document(c) for c in claims):
+        return WITH_DOCUMENT
+    return UNCONFIRMED
+
+
 def alert(
     reason: str,
     deadline: sqlite3.Row,
@@ -117,9 +144,10 @@ def alert(
     before_planning: str | None = None,
     reps: Iterable[str] = (),
     trusted: Iterable[str] = (),
+    officials: Iterable[str] = (),
 ) -> str:
     """The message for a deadline that can't wait for the next brief."""
-    reps, trusted = list(reps), list(trusted)
+    reps, trusted, officials = list(reps), list(trusted), list(officials)
     name = esc(title(deadline["course"], deadline["item"]))
     planning = parse(deadline["planning_due_at"])
     due = when(planning, tz, now) if planning else "no date yet"
@@ -153,6 +181,17 @@ def alert(
             "",
             "I've kept it on your calendar, marked cancelled, just in case.",
         ])
+    backed_by = backing(at_plan, reps, officials)
+    if reason == "confirmed":
+        rep = max([c for c in at_plan if _is_official(c, reps, officials)] or list(at_plan), key=lambda c: c["sent_at"])
+        return "\n".join([
+            f"✅ <b>Confirmed: {name} is {esc(due)}</b>",
+            "",
+            quote(rep["quote"]),
+            f"— {esc(who(rep, reps, trusted))}, {esc(rep['channel'])}",
+            "",
+            "Same date you already had, so nothing changes. It's on your calendar ✅",
+        ])
     if reason == "settled":
         best = _strongest(at_plan)
         return "\n".join([
@@ -161,6 +200,7 @@ def alert(
             quote(best["quote"]),
             f"— {esc(who(best, reps, trusted))}, {esc(best['channel'])}",
             "",
+            *([backed_by, ""] if backed_by != CONFIRMED else []),
             "Calendar updated ✅",
         ])
     if reason == "date changed":
@@ -173,6 +213,8 @@ def alert(
             quote(newest["quote"]),
             f"— {esc(who(newest, reps, trusted))}, {esc(newest['channel'])}",
             "",
+            backed_by,
+            "",
             "Calendar updated ✅",
         ])
     best = _strongest(at_plan)  # new, and due soon
@@ -182,6 +224,8 @@ def alert(
         "",
         quote(best["quote"]),
         f"— {esc(who(best, reps, trusted))}, {esc(best['channel'])}",
+        "",
+        backed_by,
         "",
         "On your calendar ✅",
     ])
@@ -299,82 +343,19 @@ def class_update(update, tz: tzinfo, now: datetime, *, reps: Iterable[str] = (),
     if update.earlier:
         lines += ["", "<b>Said before about this class:</b>"]
         for row in update.earlier[-2:]:
-            lines.append(f"• “{esc(_short(row['quote'], 110))}” — {esc(who(row, reps, trusted))}")
+            lines.append(f"• “{esc(short(row['quote'], 110))}” — {esc(who(row, reps, trusted))}")
     return "\n".join(lines)
 
 
 def update_lines(rows: Sequence, reps: Iterable[str] = (), trusted: Iterable[str] = ()) -> list[str]:
     """Class updates as brief lines: the words, then who said them."""
-    return [f"• “{esc(_short(row['quote'], 120))}” — {esc(who(row, reps, trusted))}, {esc(row['channel'])}"
+    return [f"• “{esc(short(row['quote'], 120))}” — {esc(who(row, reps, trusted))}, {esc(row['channel'])}"
             for row in rows]
 
 
-# Cases
-
-
-def kit_ready(name: str, due: str, settled: bool, summary: dict, *, updated: bool, attached: bool,
-              case_id: int) -> str:
-    """'📚 Your CSC 505 Test kit is ready', then what's in it, in five lines or fewer."""
-    head = f"🔄 <b>{esc(name)}: kit updated</b>" if updated else f"📚 <b>Your {esc(name)} kit is ready</b>"
-    lines = [head, f"<b>{esc(due)}</b>" + ("" if settled else " · ⚠️ <i>not settled yet</i>"), ""]
-    if summary["scope"]:
-        lines.append(f"• <b>On it:</b> {esc(_short(summary['scope'], 90))}")
-    if summary["files"]:
-        lines.append(f"• <b>Read:</b> {summary['files']} file{'s' if summary['files'] > 1 else ''}, "
-                     f"{summary['pages']} page{'s' if summary['pages'] != 1 else ''} picked out")
-    if summary["hints"]:
-        lines.append(f"• <b>Lecturer's hints:</b> {summary['hints']}")
-    if summary["past_questions"]:
-        lines.append(f"• <b>Past questions:</b> {summary['past_questions']} that match")
-    if summary["missing"]:
-        lines.append(f"• ⚠️ <b>Still missing:</b> {esc(_short('; '.join(summary['missing'][:2]), 120))}")
-    lines += ["", "Full kit attached 📎" if attached else f"Full kit: <code>homing case show {case_id}</code>"]
-    return "\n".join(lines)
-
-
-def _short(text: str, limit: int) -> str:
+def short(text: str, limit: int) -> str:
     """Cut at a word, with an ellipsis, never mid-word."""
     text = " ".join(text.split())
     if len(text) <= limit:
         return text
     return text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
-
-
-def case_stuck(name: str, reason: str) -> str:
-    return "\n".join([
-        f"🤔 <b>{esc(name)}: I couldn't put a kit together</b>",
-        "",
-        esc(reason[:200]),
-        "",
-        "If you have the notes or the course outline, send them to me and I'll try again.",
-    ])
-
-
-# Replies
-
-GREETING = "\n".join([
-    "👋 <b>Hi, I'm Homing.</b>",
-    "",
-    "I read your class groups so you don't have to, and keep each course in order: <b>notes, deadlines and what matters</b>.",
-    "",
-    "I'll only message you when something needs you, plus a short brief every morning and before each class.",
-    "",
-    "• /status: what I've been up to",
-    "• /brief: today's brief, now",
-    "• /stop: stop me at once",
-])
-
-STOPPED = "🛑 <b>Stopped.</b> Nothing else runs until <code>homing stop --clear</code>."
-
-BUDGET_STOPPED = ("⛽ <b>I've stopped:</b> this run used its token budget. Start me again with "
-                  "<code>homing run</code>, or raise <code>HOMING_TOKEN_BUDGET</code>.")
-
-
-def status(started: datetime, tz: tzinfo, new_messages: int, sorted_count: int, changes: int, deadlines: int, files: int) -> str:
-    return "\n".join([
-        "📊 <b>Here's where I am</b>",
-        "",
-        f"• Running since <b>{started.astimezone(tz):%a %H:%M}</b>",
-        f"• This run: <b>{new_messages}</b> new messages, <b>{sorted_count}</b> sorted, <b>{changes}</b> deadline updates",
-        f"• Keeping <b>{deadlines}</b> deadlines and <b>{files}</b> files for you",
-    ])

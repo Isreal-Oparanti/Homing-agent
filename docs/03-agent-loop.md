@@ -40,7 +40,10 @@ The loop is ordinary code. The model is called at four points, each with one job
 An alert goes out at once only when:
 - a new deadline is due within 7 days;
 - a settled deadline's date changed;
-- a deadline due within 7 days became disputed.
+- a deadline due within 7 days became disputed;
+- a date only classmates had given, due within 7 days, is now said by a rep or the official group ("✅ Confirmed").
+
+Every "New" or "has moved" alert says who stands behind the date: a rep or the official group ("treat it as confirmed"), a document, or neither ("not confirmed yet"). See [step 19](steps/19-class-updates.md#deadlines-say-who-backs-them-too-isreals-live-test-29-nov).
 
 Everything else waits for the next brief. Code caps alerts at 5 a day. **(confirm)**
 

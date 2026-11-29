@@ -38,6 +38,7 @@ def test_new_deadline():
         "Due <b>Sun 29 Nov, 10am (tomorrow)</b>\n\n"
         "<blockquote>Due tomorrow by 10am</blockquote>\n"
         "— Ada (rep), Class of Weirdos\n\n"
+        "✅ From a rep or the official group, so treat it as confirmed.\n\n"
         "On your calendar ✅"
     )
 
@@ -73,7 +74,7 @@ def test_plain_text_for_the_terminal():
 
 
 def test_long_kit_lines_are_cut_at_a_word():
-    from homing.agent.messages import kit_ready
+    from homing.agent.replies import kit_ready
 
     summary = {"scope": "CSC 505: the first test is next week Thursday by 10am, chapters 1 to 4. Dr Ade said process "
                         "scheduling will definitely come out", "files": 1, "pages": 4, "hints": 0, "past_questions": 0,

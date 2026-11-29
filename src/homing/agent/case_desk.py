@@ -98,6 +98,8 @@ class CaseDesk:
                 self.store.update_case(case["id"], self.clock.now(), status="closed",
                                        reason=f"the deadline is {deadline['status']}")
             return
+        if change.confirmed:
+            return  # the same date, now confirmed: the kit already fits it, so no re-run and no tokens
         if case["status"] in ("ready", "blocked", "failed", "stopped"):
             why = f"the deadline changed (now {change.decision.status})"
             self.store.update_case(case["id"], self.clock.now(), status="stale", reason=why)

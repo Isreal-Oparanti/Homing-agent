@@ -1,7 +1,8 @@
 """When something can't wait for the next brief. See docs/03-agent-loop.md#alerts.
 
 An alert goes out at once only if the deadline is due within ALERT_WINDOW and it's new,
-its date moved, it became disputed, or it was cancelled. Everything else waits for a brief.
+its date moved, it became disputed, it was cancelled, or a rep or the official group
+confirmed a date only classmates had given. Everything else waits for a brief.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ async def alert_if_needed(change: Change, store, notifier, clock, tz) -> bool:
         before_planning=change.before_planning,
         reps=store.get_profile("reps", []),
         trusted=store.get_profile("trusted", []),
+        officials=store.get_profile("official_channels", []),
     )
     return await notifier.send(text, kind="alert")
 
@@ -40,6 +42,8 @@ def why_alert(change: Change, now: datetime) -> str | None:
     planning = decision.planning_due_at
     if planning is None or planning < now or planning - now > ALERT_WINDOW:
         return None
+    if change.confirmed:
+        return "confirmed"
     if decision.status == "cancelled":
         return "cancelled"
     if decision.status == "disputed" and change.before != "disputed":

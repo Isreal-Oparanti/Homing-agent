@@ -62,6 +62,37 @@ Now a message is a repeat only if **everything it says was in an update the stud
 
 A message that only restates the timetable is never counted or shown as "said before", in alerts or briefs.
 
+## Deadlines say who backs them too (Isreal's live test, 29 Nov)
+
+Isreal posted "TPD 501 test is next week Wednesday by 11am, it covers modules 1 to 3" as a classmate, not a rep. Homing sent "📌 New: TPD 501 Test, due Wed 2 Dec, 11am … On your calendar ✅" and built the kit. Isreal asked: it's not from the rep, so how do we know it's right?
+
+We didn't. Code had checked that the words are really in the message, that the date was read right, and that TPD 501 is one of his courses. But one message from someone who isn't a rep, with no source given, has the lowest weight there is. The evidence rules still called it "settled", because nobody disagreed, and the alert didn't say otherwise. A class update would have said "not from a rep yet", so the two kinds of alert didn't match.
+
+Now:
+
+| Who said the date | The "New" or "has moved" alert says |
+|---|---|
+| A rep, or the official group | ✅ From a rep or the official group, so treat it as confirmed. |
+| A classmate, with a document attached | 📎 It came with a document, but it's not from a rep or the official group yet. |
+| A classmate, nothing more | ⚠️ Not from a rep or the official group yet, so it isn't confirmed. I'll tell you when one of them confirms it, or if someone gives a different date. |
+
+And that promise is kept. When a rep or the official group later gives **the same date**, the student gets one message:
+
+```
+✅ Confirmed: TPD 501 Test is Wed 2 Dec, 11am
+
+  │ Yes, TPD 501 test is Wednesday 11am
+— Ada Okafor (rep), Class Chat
+
+Same date you already had, so nothing changes. It's on your calendar ✅
+```
+
+- **Only once.** The rep saying it again, or a classmate echoing the rep, sends nothing.
+- **No new kit.** The date didn't change, so the case isn't run again and no tokens are spent.
+- **A different date from the rep** was already handled: "🔄 has moved", with the rep's words.
+
+Still kept on the calendar either way: being early costs nothing, being late costs marks.
+
 **Limits:**
 - An update with no course named is kept by the sorter but not placed on a class, because guessing the course could send the student to the wrong room.
 - Two different venues from two classmates are both shown, not weighed like dates are; the rep's word is what marks one confirmed.

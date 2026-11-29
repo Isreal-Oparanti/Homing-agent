@@ -50,6 +50,7 @@ class Change:
     before: str
     decision: Decision
     before_planning: str | None = None
+    confirmed: bool = False  # same date as before, now backed by a rep or the official group for the first time
 
 
 class DeadlineBook:
@@ -197,9 +198,15 @@ class DeadlineBook:
         planning = decision.planning_due_at
         new_planning = self.store.deadline(deadline_id)["planning_due_at"]
         changed = before != decision.status or before_planning != new_planning
-        if not changed:
-            return None
         when = f"{planning.astimezone(self.tz):%a %d %b %H:%M}" if planning else "no date yet"
+        if not changed:
+            if not _newly_confirmed(evidence, decision):
+                return None
+            self._emit("decision", f"{deadline['course']} {deadline['item']}: confirmed by a rep or the official "
+                       f"group, still {when}", deadline_id=deadline_id, before=before, status=decision.status,
+                       planning_due_at=new_planning, reason="A rep or the official group now says the same date.")
+            return Change(deadline_id, deadline["course"], deadline["item"], before, decision, before_planning,
+                          confirmed=True)
         self._emit(
             "decision",
             f"{deadline['course']} {deadline['item']}: {decision.status}, plan for {when}",
@@ -265,3 +272,14 @@ class DeadlineBook:
         if self.calendar is not None:
             self.calendar.write()
         return count
+
+
+def _newly_confirmed(evidence: list[Evidence], decision: Decision) -> bool:
+    """The claim just added is from a rep or the official group, says the settled date, and nobody
+    official had said that date before. A classmate's date the rep then repeats is news: it's confirmed."""
+    if decision.status != "settled" or decision.settled_due_at is None or not evidence:
+        return False
+    newest = max(evidence, key=lambda e: e.claim_id)
+    key = decision.settled_due_at.isoformat()
+    official_at_date = [e for e in evidence if e.from_official and e.position == key]
+    return newest in official_at_date and len(official_at_date) == 1

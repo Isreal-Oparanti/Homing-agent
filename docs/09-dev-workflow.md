@@ -20,7 +20,7 @@ homing-agent/
                   cases.py · models.py · common.py   # Store's parts; every SQL statement lives in store/
     sources/      whatsapp.py (built) · telegram.py · drop_folder.py · replay.py
     agent/        loop.py (the pipeline) · replay_run.py · live.py · sort.py · judge.py · setup.py · alerts.py
-                  briefs.py · messages.py · class_updates.py
+                  briefs.py · messages.py · replies.py · class_updates.py
                   cases.py (the planner loop) · case_desk.py (which deadlines get a case, and when)
                   case_tools.py (its tools) · kit.py (the study kit)
     tools/        library.py · calendar.py · notify.py      # the only code that acts

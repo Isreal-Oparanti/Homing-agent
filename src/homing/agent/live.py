@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from homing.agent import messages
+from homing.agent import messages, replies
 from homing.agent.alerts import alert_if_needed
 from homing.agent.briefs import morning, run_briefs
 from homing.agent.case_desk import CaseDesk
@@ -138,10 +138,10 @@ async def run_live(
         if command == "/stop":
             request_stop(settings.stop_file, "/stop from the student on Telegram")
         elif command == "/start":
-            await notifier.send(messages.GREETING, kind="reply")
+            await notifier.send(replies.GREETING, kind="reply")
         elif command == "/status":
             await notifier.send(
-                messages.status(
+                replies.status(
                     started, tz, pipeline.stored_new, sum(pipeline.kinds.values()), pipeline.decisions,
                     store.count("deadlines"), store.count("materials"),
                 ),
@@ -229,7 +229,7 @@ async def run_live(
             decisions=pipeline.decisions,
         )
         if status == "stopped":
-            text = messages.BUDGET_STOPPED if reason.startswith("token budget") else messages.STOPPED
+            text = replies.BUDGET_STOPPED if reason.startswith("token budget") else replies.STOPPED
             try:
                 await notifier.send(text, kind="reply")
             except (httpx.HTTPError, TelegramError):
