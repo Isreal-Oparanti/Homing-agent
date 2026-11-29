@@ -100,6 +100,42 @@ def test_the_timetable_is_a_source_so_repeating_it_is_not_news():
     assert differs_from_timetable("CSC 505 will be online tomorrow", csc505)
 
 
+def test_a_real_move_alerts_even_after_a_restatement_and_only_new_news_alerts_again(tmp_path):
+    # Isreal's live test, 29 Nov: the old code had kept "is tomorrow at 10am", and that silenced the move.
+    store = setup_store(tmp_path)
+    wednesday = datetime(2026, 12, 2, 20, 0, tzinfo=LAGOS)  # CSC 505 is Thursday 10am, Hall B
+    old = Message("m0", "test", "Class Chat", "Tolu", wednesday - timedelta(hours=1), "CSC 505 class is tomorrow at 10am")
+    store.add_message(old, wednesday)
+    store.add_detail(course="CSC 505", message_id="m0", quote=old.text, summary="class_update")
+    moved = post(store, 1, "Tolu", "CSC 505 class tomorrow has moved to Hall C", wednesday, wednesday)
+    assert moved.alert_now and moved.earlier == []  # the restatement isn't counted, or shown
+    later = wednesday + timedelta(minutes=4)
+    assert not post(store, 2, "Tolu", "CSC 505 class tomorrow has moved to Hall C", later, later).alert_now
+    later += timedelta(minutes=4)
+    other = post(store, 3, "Femi", "No o, CSC 505 tomorrow is in Hall D", later, later)
+    assert other.alert_now  # a different venue is news
+    text = to_plain(class_update(other, LAGOS, later, reps=["Ada Okafor"]))
+    assert "is tomorrow at 10am" not in text and "moved to Hall C" in text
+
+
+def test_a_rumour_kept_for_the_brief_still_alerts_when_the_class_gets_close(tmp_path):
+    store = setup_store(tmp_path)
+    friday = datetime(2026, 11, 27, 18, 0, tzinfo=LAGOS)  # Monday's class is 62 hours off
+    early = post(store, 1, "Tolu", "CPE 517 on Monday has moved to Lab 4", friday, friday)
+    assert not early.alert_now
+    close = post(store, 2, "Femi", "CPE 517 tomorrow is in Lab 4 o", SUNDAY_NIGHT, SUNDAY_NIGHT)
+    assert close.alert_now  # the student was never told the first time
+
+
+def test_a_rep_saying_it_twice_or_a_classmate_echoing_the_rep_is_one_alert(tmp_path):
+    store = setup_store(tmp_path)
+    first = post(store, 1, "Ada Okafor", "CPE 517 tomorrow is in Lab 4", SUNDAY_NIGHT, SUNDAY_NIGHT)
+    later = SUNDAY_NIGHT + timedelta(minutes=10)
+    again = post(store, 2, "Ada Okafor", "Reminder: CPE 517 tomorrow in Lab 4", later, later)
+    echo = post(store, 3, "Tolu", "CPE 517 tomorrow is in Lab 4", later + timedelta(minutes=1), later + timedelta(minutes=1))
+    assert first.alert_now and not again.alert_now and not echo.alert_now
+
+
 def test_a_message_that_matches_the_timetable_never_alerts_and_is_not_kept(tmp_path):
     store = setup_store(tmp_path)
     same = post(store, 1, "Tolu", "CPE 517 class is tomorrow at 8am", SUNDAY_NIGHT, SUNDAY_NIGHT)

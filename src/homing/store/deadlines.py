@@ -176,8 +176,11 @@ class DeadlinesStore:
             )
 
     def class_updates_for(self, course: str, since: datetime, *, before: datetime | None = None) -> list[sqlite3.Row]:
-        """Class updates about a course posted in a window, oldest first, with who said them and where."""
-        sql = ("SELECT d.*, m.sender, m.channel, m.sent_at FROM details d JOIN messages m ON m.id = d.message_id "
+        """Class updates about a course posted in a window, oldest first, with who said them, where,
+        and whether the student was already alerted to it."""
+        sql = ("SELECT d.*, m.sender, m.channel, m.sent_at, m.text, EXISTS (SELECT 1 FROM details a WHERE "
+               "a.message_id = d.message_id AND a.summary = 'class_alerted') AS alerted "
+               "FROM details d JOIN messages m ON m.id = d.message_id "
                "WHERE d.summary = 'class_update' AND d.course = ? AND m.sent_at >= ?")
         params: list = [course, iso(since)]
         if before is not None:

@@ -45,6 +45,23 @@ Now code compares every class update with the timetable (`differs_from_timetable
 
 > **Principle: the right time is part of the right information.** "Lab 4" at 8:05 the next morning is the same words and no use.
 
+## One rumour is one alert, but only if you were actually told (Isreal's live test, 29 Nov)
+
+In the second live test, Isreal posted "CSC 505 class tomorrow has moved to Hall C", twice. No alert came. The old rule said: "an earlier classmate already posted about this class, so this is a repeat". The earlier post was the "is tomorrow at 10am" message, kept before the timetable check existed. So a restatement silenced a real move.
+
+Now a message is a repeat only if **everything it says was in an update the student was already alerted to**. Code reads what each message says: "moved", "off", "online", a venue other than the timetable's, a time other than the timetable's.
+
+| Earlier (already sent to you) | Now | Alert? |
+|---|---|---|
+| nothing | "moved to Hall C" | yes |
+| "moved to Hall C" | "moved to Hall C" again | no, nothing new |
+| "moved to Hall C" | "No o, it's in Hall D" | yes, a different venue |
+| "moved to Lab 4", kept for the brief because Monday was 62 hours off | "tomorrow is in Lab 4 o" | yes, you were never told |
+| a classmate's "moved to Lab 4" | the rep: "Yes, it's in Lab 4" | yes, now confirmed |
+| the rep's "it's in Lab 4" | the rep again, or a classmate echoing it | no |
+
+A message that only restates the timetable is never counted or shown as "said before", in alerts or briefs.
+
 **Limits:**
 - An update with no course named is kept by the sorter but not placed on a class, because guessing the course could send the student to the wrong room.
 - Two different venues from two classmates are both shown, not weighed like dates are; the rep's word is what marks one confirmed.

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta, tzinfo
 
 from homing.agent import messages
-from homing.agent.class_updates import since_last_class
+from homing.agent.class_updates import news_since, since_last_class
 from homing.agent.setup import WEEKDAYS
 from homing.audit.trace import Trace
 from homing.clock import Clock
@@ -67,7 +67,7 @@ def morning(store: Store, now: datetime, tz: tzinfo) -> str:
     # A class whose venue or time changed shouldn't be listed as the timetable says without the update.
     updates = {}
     for lesson in classes:
-        rows = store.class_updates_for(lesson["course"], since_last_class(timetable, lesson["course"], now, tz))
+        rows = news_since(store, lesson["course"], since_last_class(timetable, lesson["course"], now, tz), lesson)
         if rows:
             updates[lesson["course"]] = messages.update_lines(rows[-2:], store.get_profile("reps", []),
                                                               store.get_profile("trusted", []))
@@ -86,7 +86,7 @@ def before_class(store: Store, lesson: dict, now: datetime, tz: tzinfo) -> str:
     course = lesson["course"]
     due = [d for d in store.deadlines_due_between(now, now + timedelta(days=14)) if d["course"] == course]
     since = since_last_class(store.get_profile("timetable", []), course, now, tz)  # not last week's class
-    updates = messages.update_lines(store.class_updates_for(course, since),
+    updates = messages.update_lines(news_since(store, course, since, lesson),
                                     store.get_profile("reps", []), store.get_profile("trusted", []))
     return messages.before_class(lesson, due, library_items(store, store.latest_materials(course)), tz, now, updates)
 

@@ -118,14 +118,70 @@ def consider(store: Store, message: Message, sorting: Sorting, checked: CheckedS
         return ClassUpdate(course, message, checked.quote, official, lesson, starts, [], alert_now=False,
                            matches_timetable=True)
     since = since_last_class(timetable, course, message.sent_at, tz)
-    earlier = store.class_updates_for(course, since, before=message.sent_at)
+    earlier = news_since(store, course, since, lesson, before=message.sent_at)
     store.add_detail(course=course, message_id=message.id, quote=checked.quote, summary="class_update")
     soon = starts is not None and starts - now <= ALERT_WITHIN and starts > now
     fresh = now - message.sent_at <= timedelta(hours=12)  # a replay of old chats doesn't alert about the past
-    # Five classmates repeating one rumour is one alert, not five. A rep's word always alerts.
-    repeat = not official and any(row["channel"] not in officials and not people.is_rep(row["sender"]) for row in earlier)
-    return ClassUpdate(course, message, checked.quote, official, lesson, starts, earlier,
-                       alert_now=soon and fresh and not repeat)
+    # Five classmates repeating one rumour is one alert, not five. A repeat is a message that says
+    # nothing the student hasn't already been alerted to; a rep confirming a rumour is new.
+    told = [row for row in earlier if row["alerted"]
+            and (not official or row["channel"] in officials or people.is_rep(row["sender"]))]
+    alert_now = soon and fresh and not _nothing_new(f"{checked.quote}\n{message.text}", told, lesson)
+    if alert_now:
+        store.add_detail(course=course, message_id=message.id, quote=checked.quote, summary="class_alerted")
+    return ClassUpdate(course, message, checked.quote, official, lesson, starts, earlier, alert_now=alert_now)
+
+
+def news_since(store: Store, course: str, since: datetime, lesson: dict | None, *,
+               before: datetime | None = None) -> list:
+    """Class updates kept since `since` that still differ from the timetable. Leaves out any row
+    that only restates it (kept before the timetable was compared), so it's never shown or counted."""
+    return [row for row in store.class_updates_for(course, since, before=before)
+            if differs_from_timetable(f"{row['quote']}\n{row['text']}", lesson)]
+
+
+_MOVED = re.compile(r"\b(mov(?:ed|ing|e)|chang(?:ed|e|ing)|shift(?:ed)?|relocat\w*|instead|new (?:venue|time)|"
+                    r"postpon\w*|resched\w*|brought forward)\b", re.IGNORECASE)
+_OFF = re.compile(r"\b(not (?:hold|holding|come|coming)|won'?t (?:hold|come)|cancel+(?:ed|led)?|suspend\w*|absent|"
+                  r"not around|isn'?t coming)\b", re.IGNORECASE)
+_ONLINE = re.compile(r"\b(online|virtual|zoom|google meet)\b", re.IGNORECASE)
+
+
+def claims(text: str, lesson: dict | None) -> set[str]:
+    """What a class update says, as tokens: 'moved', 'off', 'online', each venue other than the
+    timetable's ('hallc'), and each start time other than the timetable's ('12:00')."""
+    said = set()
+    if _MOVED.search(text):
+        said.add("moved")
+    if _OFF.search(text) or _NO_CLASS.search(text):
+        said.add("off")
+    if _ONLINE.search(text):
+        said.add("online")
+    venue = _norm(lesson.get("venue", "")) if lesson else ""
+    for match in _VENUE.finditer(text):
+        name = _norm(match.group(0))
+        if name and not (venue and (name in venue or venue in name)):
+            said.add(name)
+    start = tuple(int(x) for x in lesson["start"].split(":")) if lesson else None
+    for match in _TIME.finditer(text):
+        if match.group(1):
+            hour, minute = int(match.group(1)) % 12 + (12 if match.group(3).lower() == "pm" else 0), int(match.group(2) or 0)
+        else:
+            hour, minute = int(match.group(4)), int(match.group(5))
+        if (hour, minute) != start:
+            said.add(f"{hour:02d}:{minute:02d}")
+    return said
+
+
+def _nothing_new(text: str, told: list, lesson: dict | None) -> bool:
+    """True if everything this message says was in an update the student was already alerted to."""
+    if not told:
+        return False
+    said = claims(text, lesson)
+    if not said:  # nothing to compare: only the very same words count as a repeat
+        return any(_norm(text) == _norm(f"{row['quote']}\n{row['text']}") for row in told)
+    already = set().union(*(claims(f"{row['quote']}\n{row['text']}", lesson) for row in told))
+    return said <= already
 
 
 def since_last_class(timetable: list[dict], course: str, before: datetime, tz: tzinfo) -> datetime:
