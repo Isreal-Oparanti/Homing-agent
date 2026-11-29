@@ -18,9 +18,9 @@ This file is for us. The README, AGENT.md, SAFETY.md and the video come from thi
 
 ## 1. The one job
 
-**Homing gets you ready for every class and test, straight from your class chats, without being asked.**
+**Never miss what matters in your class groups: the right update, checked at the source, at the moment you need it.** _(Reframed on 29 Nov; see the change log.)_
 
-> Mute your class groups. Walk into every class and test prepared.
+The problem isn't reading chats. The few messages that matter (a venue move, a class not holding, a test date, an assignment's details) come at random times, from people who may be wrong, with the context somewhere else. Homing tells the student at the right time, says who said it and whether the source backs it, and brings the context: for tests and assignments, a study kit it puts together on its own.
 
 The track's example run, and Homing's version of it:
 
@@ -322,3 +322,4 @@ Real near misses we already have, all in the docs and traces:
 | 28 Nov | Field check on GitHub, 14:40 UTC. About 230 public AgentWare repos, about 30 on our track, mostly arXiv watchers; none works from class chats. The pitch leads with the source and the judgment. Flashcards, quizzes and learned track records are left out. The real odds are revised down: about 1% for an average entry's top-three place. |
 | 28 Nov | Re-planned: Isreal said not to worry about Sunday 21:00 Lagos, and to leave time for the video and the form. Feature freeze Sun 29 Nov 18:00 UTC; aim to submit by Mon 16:00 UTC. |
 | 28 Nov | Layers 1–3 done (steps 15–17). **Layer 4 cut.** Isreal asked whether booked revision sessions really help a student. They mostly don't: students rarely keep sessions an app books (an assumption, not measured). The rival StudyPilot already does revision plans better. And a case already re-plans and updates the kit when the test moves. The time goes to Layer 5, which judges need to run Homing at all. A countdown nudge in the morning brief ("test in 3 days; not read yet: …") is the small, useful part, if time is left. |
+| 29 Nov | **Framing corrected by Isreal.** The problem was never "university courses" or reading chats being hard. It's never missing a crucial update (venue, time, a class not holding, tests, assignments), getting it at the right time, and getting it checked at the source with its context, instead of scrolling back and asking around yourself. The README, AGENT.md and the pitch now say so: *Never miss what matters in your class groups. The right update, checked at the source, at the moment you need it.* The study kit is the context for tests and assignments. Checking this found that class updates were labelled but never told to the student; they are now ([step 19](steps/19-class-updates.md)). |

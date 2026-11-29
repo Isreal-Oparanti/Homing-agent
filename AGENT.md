@@ -6,7 +6,9 @@ Research & Study.
 
 ## The job
 
-Get a student ready for every class and test, straight from their class group chats. It reads every file shared and files it with checked notes, and keeps the deadlines and the useful details. For each test, exam or assignment, it opens a case and plans on its own: it finds what's on it, what to read, what the lecturer stressed and what's missing, settles the date if a file allows, and sends a study kit. It also briefs the student before each class, with what to read. After a one-time check with the student, it runs unattended.
+Never miss what matters in your class groups: the right update, checked at the source, at the moment you need it.
+
+Homing watches a student's class group chats and catches every crucial update: venue and time changes, a class not holding, tests, assignments, deadlines, shared notes. It tells the student at the right time (now if it can't wait, otherwise in the brief before the class it affects), and checks each update against the source: who said it, how they'd know, and whether a rep, the official group or a document backs it. It brings the context with it: what others already said, and, for each test or assignment, a study kit it puts together on its own (the date, format and venue, the pages to read, the lecturer's hints, matching past questions, and what's missing). After a one-time check with the student, it runs unattended.
 
 | | |
 |---|---|
@@ -46,6 +48,7 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `agent/` | The loop: setup, sorting, judging disputes, alerts, briefs | built |
 | `tools/library.py` | Files study materials under their course and checks each against what's held: a repeat (same bytes or same words), a newer version (by name or by its pages, with which pages changed), or new. Files checked notes next to each. | built |
 | `agent/cases.py` · `agent/case_tools.py` | Cases: one per test, exam or assignment. The model plans and picks each step (search messages, search the library, read pages, note a checked fact, add evidence for the date, finish); code runs each tool, checks every result and keeps the case file. Bounded by steps and tokens; the kill switch cancels mid-step. Opens and re-runs on its own when a deadline appears or changes. | built |
+| `agent/class_updates.py` | Class updates (venue, time, a class not holding): tied to that course's next class on the timetable, told now if it's within 36 hours, otherwise in that class's brief; marked confirmed only when a rep or the official group sent it, with what others said before | built |
 | `agent/kit.py` | The study kit, written by code from the case's checked notebook: when, what's on it, what to read (file and pages), the lecturer's hints, past questions, what's still missing. Markdown in the library, and a PDF sent to the student. | built |
 | `reading/` | Reads files page by page (PDF, PowerPoint, Word, text) with zip-bomb and XML-entity guards; compares versions; notes the model proposes and code checks word for word | built |
 | `homing search` | Full-text search (SQLite FTS5) inside every file and every message | built |

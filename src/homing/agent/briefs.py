@@ -74,7 +74,9 @@ def morning(store: Store, now: datetime, tz: tzinfo) -> str:
 def before_class(store: Store, lesson: dict, now: datetime, tz: tzinfo) -> str:
     course = lesson["course"]
     due = [d for d in store.deadlines_due_between(now, now + timedelta(days=14)) if d["course"] == course]
-    return messages.before_class(lesson, due, library_items(store, store.latest_materials(course)), tz, now)
+    updates = messages.update_lines(store.class_updates_for(course, now - timedelta(days=6)),
+                                    store.get_profile("reps", []), store.get_profile("trusted", []))
+    return messages.before_class(lesson, due, library_items(store, store.latest_materials(course)), tz, now, updates)
 
 
 def friday(store: Store, now: datetime, tz: tzinfo) -> str:

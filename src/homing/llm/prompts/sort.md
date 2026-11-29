@@ -10,8 +10,8 @@ For every message, give:
 - **kind**, exactly one of:
   - `material`: study material shared or linked, such as notes, slides, past questions, handouts, textbooks or course outlines, including attached documents.
   - `deadline`: something the student must do or attend by a time, such as an assignment, test, exam, quiz, CA, project, presentation, practical, report, registration or payment, whether or not a date is given.
-  - `change`: a change to a deadline or a planned activity: moved, postponed, extended, brought forward, cancelled, or a correction of an earlier message.
-  - `class_update`: about a class session, such as holding or not holding today, the venue, the time, or the lecturer coming or not.
+  - `change`: a change to a deadline (an assignment, test, exam or other item above): moved, postponed, extended, brought forward, cancelled, or a correction of an earlier message.
+  - `class_update`: about a regular class session, such as holding or not holding, the venue, the time, or the lecturer coming or not. A class that "has moved to Lab 4" or "won't hold tomorrow" is a `class_update`, not a `change`.
   - `detail`: a useful fact worth keeping for a course or school life, such as how to submit, the format, group or individual, where to find something, office or library hours, or an answer to someone's question.
   - `noise`: everything else: greetings, jokes, chit-chat, adverts, reactions, "ok", "thanks", questions that carry no information.
 - **course**: the course code the message is about, like "CSC 505", taken from the message or its file name, or "" if none.

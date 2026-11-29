@@ -233,13 +233,15 @@ def library_line(item: dict) -> str:
     return text
 
 
-def before_class(lesson: dict, due: list, notes: list, tz: tzinfo, now: datetime) -> str:
+def before_class(lesson: dict, due: list, notes: list, tz: tzinfo, now: datetime, updates: list | tuple = ()) -> str:
     start, end = clock_text(lesson["start"]), clock_text(lesson["end"])
     lines = [
         f"⏰ <b>{esc(lesson['course'])} in an hour</b>",
         f"{esc(start)}–{esc(end)} · {esc(lesson['venue'])}",
         "",
     ]
+    if updates:  # first, because a venue change matters more than anything else an hour out
+        lines += ["📣 <b>Updates for this class</b>", *updates, ""]
     if due:
         lines += [due_line(d, tz, now) for d in due]
     else:
@@ -272,6 +274,34 @@ def friday(
         lines.append("Notes on each are filed next to it: <code>homing library show NAME</code>")
     lines += ["", "Have a good weekend 👋"]
     return "\n".join(lines)
+
+
+# Class updates
+
+
+def class_update(update, tz: tzinfo, now: datetime, *, reps: Iterable[str] = (), trusted: Iterable[str] = ()) -> str:
+    """'🏫 CPE 517: class update', the class it affects, the words, who said them, and whether it's confirmed."""
+    message = update.message
+    lines = [f"🏫 <b>{esc(update.course)}: class update</b>"]
+    if update.lesson is not None and update.starts is not None:
+        lines.append(f"Your next {esc(update.course)} class: <b>{esc(when(update.starts, tz, now))}</b>"
+                     f" · {esc(update.lesson['venue'])} (your timetable)")
+    lines += ["", quote(update.quote), f"— {esc(who({'sender': message.sender}, reps, trusted))}, {esc(message.channel)}", ""]
+    if update.official:
+        lines.append("✅ From a rep or the official group, so treat it as confirmed.")
+    else:
+        lines.append("⚠️ Not from a rep or the official group yet. I'll tell you if one of them confirms it.")
+    if update.earlier:
+        lines += ["", "<b>Said before about this class:</b>"]
+        for row in update.earlier[-2:]:
+            lines.append(f"• “{esc(_short(row['quote'], 110))}” — {esc(who(row, reps, trusted))}")
+    return "\n".join(lines)
+
+
+def update_lines(rows: Sequence, reps: Iterable[str] = (), trusted: Iterable[str] = ()) -> list[str]:
+    """Class updates as brief lines: the words, then who said them."""
+    return [f"• “{esc(_short(row['quote'], 120))}” — {esc(who(row, reps, trusted))}, {esc(row['channel'])}"
+            for row in rows]
 
 
 # Cases

@@ -28,7 +28,7 @@ Times are stored in UTC as ISO 8601 text. The original words are always kept bes
 | `page_index` · `message_index` | FTS5 tables: `text` plus `material_id`/`number` or `message_id` | Full-text search over every page and every non-system message. A message's attached file names are indexed with its words. Messages stored before migration 4 are indexed once, by code, right after it runs. |
 | `deadlines` | `id`, `course`, `item`, `status`, `planning_due_at`, `settled_due_at`, `updated_at` | Never deleted. `cancelled` is a status, set only by the evidence rules. |
 | `claims` | `id`, `deadline_id`, `message_id`, `due_text`, `due_at`, `basis`, `direction`, `quote`, `weight` | Every claim stays, so the evidence can be shown and replayed. |
-| `details` | `id`, `course`, `message_id`, `quote`, `summary` | Useful facts, with who said them. |
+| `details` | `id`, `course`, `message_id`, `quote`, `summary` | Things said that matter, with who said them. Class updates are kept here (`summary` = `class_update`), so alerts and briefs can show them with what was said before. |
 | `deliveries` | `id`, `kind` (`alert`, `morning`, `before_class`, `friday`, `brief`, `reply`), `sent_at`, `text`, `telegram_message_id`, `run_id` | Everything sent to the student, on Telegram or, for judges, in the terminal. |
 | `model_calls` | `id`, `run_id`, `purpose`, `model`, `prompt_tokens`, `completion_tokens`, `reasoning_tokens`, `ms`, `cache_hit`, `cache_key` | Cost and speed, per call. |
 | `model_cache` | `cache_key` PK, `response` (JSON) | Same prompt, same answer, no new call. Mock mode reads only from here. |
@@ -68,6 +68,7 @@ Each line of `traces/<run-id>.jsonl` is one event (`audit/trace.py`, **built**):
 | `case_opened` · `case_started` | A case is opened for a deadline, or starts a run (with why, when it's running again). |
 | `case_plan` · `case_step` | The planner's plan, whenever it changes, and the one-sentence reason for each step. The step's tool call and result follow as `tool_call` and `tool_result` (or `tool_error` when code refused it), with `tool` set to `case.<name>`. |
 | `case_ready` · `case_blocked` · `case_stopped` | A case ends: the kit is written, it couldn't make progress (with why), or the kill switch stopped it mid-step. |
+| `class_update` · `rerouted` | A class update is kept, with whether it's confirmed and whether it alerts now or waits for the brief; a "change" about a class (not a deadline) is rerouted to class updates. |
 | `brief_skipped` | A brief more than an hour late (the clock jumped) is skipped, not sent late. |
 | `student_command` | `/start`, `/status`, `/brief` or `/stop` from the student. |
 | `claim_unmatched` · `file_failed` · `source_error` | A claim with no course or kind of work; a file that couldn't be filed; a Telegram error. |

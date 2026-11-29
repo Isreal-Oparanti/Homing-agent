@@ -106,6 +106,11 @@ async def run_live(
         book=book,
         on_change=on_change,
     )
+    async def tell_class_update(update) -> None:
+        await notifier.send(messages.class_update(update, tz, clock.now(), reps=store.get_profile("reps", []),
+                                                  trusted=store.get_profile("trusted", [])), kind="alert")
+
+    pipeline.on_class_update = tell_class_update
     queue: asyncio.Queue[Message | None] = asyncio.Queue(maxsize=500)
     trace.emit("run_started", "Live on Telegram", mode="live", sort_model=settings.model_sort)
 

@@ -357,6 +357,28 @@ class Store:
         self._conn.execute("UPDATE cases SET deadline_id = ? WHERE id = ?", (deadline_id, case_id))
         return True
 
+    # Details: things said that matter, such as class updates (venue, time, cancelled)
+
+    def add_detail(self, *, course: str, message_id: str, quote: str, summary: str) -> None:
+        exists = self._conn.execute(
+            "SELECT 1 FROM details WHERE message_id = ? AND summary = ?", (message_id, summary)
+        ).fetchone()
+        if not exists:
+            self._conn.execute(
+                "INSERT INTO details (course, message_id, quote, summary) VALUES (?, ?, ?, ?)",
+                (course, message_id, quote, summary),
+            )
+
+    def class_updates_for(self, course: str, since: datetime, *, before: datetime | None = None) -> list[sqlite3.Row]:
+        """Class updates about a course posted in a window, oldest first, with who said them and where."""
+        sql = ("SELECT d.*, m.sender, m.channel, m.sent_at FROM details d JOIN messages m ON m.id = d.message_id "
+               "WHERE d.summary = 'class_update' AND d.course = ? AND m.sent_at >= ?")
+        params: list = [course, iso(since)]
+        if before is not None:
+            sql += " AND m.sent_at < ?"
+            params.append(iso(before))
+        return self._conn.execute(sql + " ORDER BY m.sent_at", params).fetchall()
+
     # Deliveries (everything sent to the student)
 
     def add_delivery(

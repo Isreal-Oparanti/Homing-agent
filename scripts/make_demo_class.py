@@ -77,13 +77,15 @@ WEEK1 = {
         ("27/11/2026", "08:12", "Femi Adeyemi", "Happy Friday people 🎉", None),
     ],
 }
-WEEK2 = {
+WEEK2 = {  # Sunday evening, before Monday's CPE 517 class
     ANNOUNCEMENTS: [
-        ("30/11/2026", "08:30", "Ada Okafor",
+        ("29/11/2026", "19:30", "Ada Okafor",
          "Update from Dr Ade: the CSC 505 test has moved to Friday 4 December, same time, Hall B.", None),
     ],
     CHAT: [
-        ("30/11/2026", "08:41", "Bayo Hassan", "Phew, one more day to read", None),
+        ("29/11/2026", "19:41", "Bayo Hassan", "Phew, one more day to read", None),
+        ("29/11/2026", "20:05", "Tolu Martins", "CPE 517 class tomorrow morning has moved to Lab 4", None),
+        ("29/11/2026", "20:20", "Ada Okafor", "Yes, CPE 517 tomorrow is in Lab 4, not Lab 2", None),
     ],
 }
 FILES = {"CSC505 course outline.pdf": OUTLINE, "CSC505 Week 3 slides.pdf": SLIDES, "CSC505 PQ 2024.pdf": PAST_QUESTIONS}

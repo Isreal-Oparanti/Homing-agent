@@ -8,6 +8,7 @@ and every label is checked by code before it's saved. See docs/03-agent-loop.md.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import time
 from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable
@@ -16,10 +17,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from homing.agent import class_updates
+from homing.agent import messages as student_messages  # 'messages' is a list in run_replay
 from homing.agent.alerts import alert_if_needed
 from homing.agent.briefs import run_briefs
 from homing.agent.cases import CaseDesk, CaseRunner
-from homing.agent.deadlines import Change, DeadlineBook
+from homing.agent.deadlines import Change, DeadlineBook, item_for
 from homing.agent.sort import BATCH_SIZE, sort_batch
 from homing.tools.calendar import Calendar
 from homing.tools.library import Library, course_from_name, stage_attachment
@@ -83,6 +86,7 @@ class Pipeline:
         self.book = book
         self.on_change = on_change
         self.preflags: dict[str, list[str]] = {}  # how each drop-folder file was read
+        self.on_class_update: Callable[[class_updates.ClassUpdate], Awaitable[None]] | None = None
         # Replays file the files an export includes, like a live run files Telegram files.
         self.library: Library | None = None
         self.note_taker: Callable[[int], Awaitable[None]] | None = None
@@ -252,12 +256,30 @@ class Pipeline:
                 due_at=fields["due_at"],
                 notes=checked.notes,
             )
-            if self.book is not None:
+            routed = sorting
+            said = f"{checked.quote}\n{message.text}"
+            if sorting.kind == "change" and checked.verified and class_updates.about_a_class(said, item_for(said)):
+                # "The class has moved to Lab 4" names no assignment or test: it's about a class, not a deadline.
+                routed = dataclasses.replace(sorting, kind="class_update")
+                self.trace.emit("rerouted", "a change about a class, not a deadline: kept as a class update",
+                                message_id=message.id)
+            if self.book is not None and routed.kind != "class_update":
                 change = self.book.consider(message, sorting, checked)
                 if change is not None:
                     self.decisions += 1
                     if self.on_change is not None:
                         await self.on_change(change)
+            update = class_updates.consider(self.store, message, routed, checked, self.tz, self.clock.now())
+            if update is not None:
+                when = f"{update.starts.astimezone(self.tz):%a %d %b %H:%M}" if update.starts else "no class soon"
+                self.trace.emit(
+                    "class_update",
+                    f"{update.course} class update ({'confirmed' if update.official else 'not confirmed'}), next class "
+                    f"{when}: {'alert now' if update.alert_now else 'kept for the brief'}",
+                    message_id=message.id, course=update.course, official=update.official, alert_now=update.alert_now,
+                )
+                if update.alert_now and self.on_class_update is not None:
+                    await self.on_class_update(update)
 
     async def run(self, queue: asyncio.Queue[Message | None]) -> None:
         while (message := await queue.get()) is not None:
@@ -364,6 +386,13 @@ async def run_replay(
     pipeline.preflags = preflags or {}
     pipeline.library = library
     pipeline.note_taker = take_notes
+
+    async def tell_class_update(update: class_updates.ClassUpdate) -> None:
+        if notifier is not None:
+            await notifier.send(student_messages.class_update(update, tz, clock.now(), reps=store.get_profile("reps", []),
+                                                      trusted=store.get_profile("trusted", [])), kind="alert")
+
+    pipeline.on_class_update = tell_class_update
     pipeline.staging = settings.home / "incoming"
     queue: asyncio.Queue[Message | None] = asyncio.Queue(maxsize=500)
     feeder = asyncio.create_task(
