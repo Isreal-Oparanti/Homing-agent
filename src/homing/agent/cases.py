@@ -223,15 +223,19 @@ class CaseRunner:
         found = any(note["kind"] != "missing" for note in notebook)
         steps = len(self.store.case_steps(case_id))
         if ended in ("finish", "steps", "tokens") and found:
+            before = _kit_body(self.store.case(case_id)["kit_path"])
             md_path, pdf_path = write_kit(self.library_root, case_id, deadline, notebook, steps, self.tz,
                                           self.clock.now(), run)
             status = "ready"
             self.store.update_case(case_id, self.clock.now(), status=status, plan=plan, notebook=notebook,
                                    kit_path=str(md_path), reason=reason, tokens=tokens)
+            unchanged = before is not None and before == _kit_body(str(md_path))
             self._emit("case_ready", f"{name}: study kit ready, {len(notebook)} checked notes, "
-                                     f"{len(history)} steps this run", case_id=case_id, kit=str(md_path),
-                       pdf=str(pdf_path), why_ended=reason, tokens=tokens)
-            await self._tell_student(case_id, deadline, name, notebook, pdf_path, updated=run > 1)
+                                     f"{len(history)} steps this run" + (", unchanged, so not sent again" if unchanged else ""),
+                       case_id=case_id, kit=str(md_path), pdf=str(pdf_path), why_ended=reason, tokens=tokens,
+                       unchanged=unchanged)
+            if not unchanged:  # a run that found nothing new doesn't message the student again
+                await self._tell_student(case_id, deadline, name, notebook, pdf_path, updated=run > 1)
             return CaseResult(case_id, status, len(history), tokens, md_path, reason)
         status = "failed" if ended == "failed" else "blocked"
         if not found and ended != "failed":
@@ -373,21 +377,40 @@ class CaseDesk:
             if wants_case(deadline, self.clock.now(), _last_claim_at(self.store, deadline["id"])):
                 self._enqueue(self.open_for(deadline))
             return
+        if deadline["status"] in ("cancelled", "past"):
+            # Nothing left to get ready for: no re-run, no tokens spent. The alert already told the student.
+            if case["status"] != "closed":
+                self.store.update_case(case["id"], self.clock.now(), status="closed",
+                                       reason=f"the deadline is {deadline['status']}")
+            return
         if case["status"] in ("ready", "blocked", "failed", "stopped"):
             why = f"the deadline changed (now {change.decision.status})"
             self.store.update_case(case["id"], self.clock.now(), status="stale", reason=why)
             self._enqueue(case["id"])
 
     def sweep(self) -> list[int]:
-        """Open a case for every deadline that wants one and has none. Returns the queued case ids."""
+        """At start: open a case for every deadline that wants one and has none, and pick up cases the
+        last run left unfinished (open, waiting to run again, or cut off mid-run). Returns the queued ids."""
         queued = []
+        now = self.clock.now()
         for deadline in self.store.all_deadlines():
             if self.store.case_for_deadline(deadline["id"]) is None and wants_case(
-                deadline, self.clock.now(), _last_claim_at(self.store, deadline["id"])
+                deadline, now, _last_claim_at(self.store, deadline["id"])
             ):
                 case_id = self.open_for(deadline)
                 self._enqueue(case_id)
                 queued.append(case_id)
+        for case in self.store.all_cases():
+            if case["status"] not in ("open", "stale", "working") or case["id"] in queued or case["id"] in self._queued:
+                continue
+            deadline = self.store.deadline(case["deadline_id"])
+            if not wants_case(deadline, now, _last_claim_at(self.store, deadline["id"])):
+                continue
+            if case["status"] == "working":  # Homing stopped while this case was running
+                self.store.update_case(case["id"], now, status="stale",
+                                       reason="the last run was cut off before it finished")
+            self._enqueue(case["id"])
+            queued.append(case["id"])
         return queued
 
     async def work(self) -> None:
@@ -421,6 +444,14 @@ class CaseDesk:
             if self.trace is not None:
                 self.trace.emit("case_blocked", f"case {case_id} failed: {repr(error)[:160]}", case_id=case_id,
                                 status="failed")
+
+
+def _kit_body(path: str | None) -> str | None:
+    """A kit's words without its 'Put together on…' footer, to tell whether a re-run changed anything."""
+    if not path or not Path(path).exists():
+        return None
+    return "\n".join(line for line in Path(path).read_text(encoding="utf-8").splitlines()
+                     if not line.startswith("Put together by Homing"))
 
 
 def _shown(text: object, limit: int) -> str:

@@ -105,7 +105,11 @@ class CaseTools:
         handler = getattr(self, f"_{tool}", None) if tool in TOOLS else None
         if handler is None:
             return Outcome(False, f"There's no tool called {tool!r}.", f"unknown tool {tool!r}")
-        return handler(action)
+        try:
+            return handler(action)
+        except Exception as error:  # odd arguments cost the planner a step, never the case  # noqa: BLE001
+            return Outcome(False, f"{tool} couldn't run on those arguments ({type(error).__name__}). Try something else.",
+                           f"{tool}: failed ({type(error).__name__})")
 
     # Research, read-only
 

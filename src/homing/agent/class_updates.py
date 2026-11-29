@@ -67,12 +67,33 @@ def consider(store: Store, message: Message, sorting: Sorting, checked: CheckedS
     if not checked.verified or sorting.kind != "class_update" or not checked.course:
         return None
     course = checked.course
-    earlier = store.class_updates_for(course, message.sent_at - CONTEXT_WINDOW, before=message.sent_at)
+    timetable = store.get_profile("timetable", [])
+    since = since_last_class(timetable, course, message.sent_at, tz)
+    earlier = store.class_updates_for(course, since, before=message.sent_at)
     store.add_detail(course=course, message_id=message.id, quote=checked.quote, summary="class_update")
     people = People.of(store.get_profile("reps", []), store.get_profile("trusted", []))
-    official = message.channel in set(store.get_profile("official_channels", [])) or people.is_rep(message.sender)
-    found = next_class(store.get_profile("timetable", []), course, message.sent_at, tz)
+    officials = set(store.get_profile("official_channels", []))
+    official = message.channel in officials or people.is_rep(message.sender)
+    found = next_class(timetable, course, message.sent_at, tz)
     lesson, starts = found if found else (None, None)
     soon = starts is not None and starts - now <= ALERT_WITHIN and starts > now
     fresh = now - message.sent_at <= timedelta(hours=12)  # a replay of old chats doesn't alert about the past
-    return ClassUpdate(course, message, checked.quote, official, lesson, starts, earlier, alert_now=soon and fresh)
+    # Five classmates repeating one rumour is one alert, not five. A rep's word always alerts.
+    repeat = not official and any(row["channel"] not in officials and not people.is_rep(row["sender"]) for row in earlier)
+    return ClassUpdate(course, message, checked.quote, official, lesson, starts, earlier,
+                       alert_now=soon and fresh and not repeat)
+
+
+def since_last_class(timetable: list[dict], course: str, before: datetime, tz: tzinfo) -> datetime:
+    """When this course's previous session ended, before `before` (or CONTEXT_WINDOW ago if none
+    is on the timetable). Updates from before then were about an earlier class."""
+    local = before.astimezone(tz)
+    latest = None
+    for offset in range(8):
+        day = (local - timedelta(days=offset)).date()
+        for lesson in (c for c in timetable if c["course"] == course and c["day"] == WEEKDAYS[day.weekday()]):
+            hour, minute = (int(x) for x in lesson["end"].split(":"))
+            end = datetime.combine(day, time(hour, minute), tzinfo=tz)
+            if end <= before and (latest is None or end > latest):
+                latest = end
+    return latest if latest is not None else before - CONTEXT_WINDOW

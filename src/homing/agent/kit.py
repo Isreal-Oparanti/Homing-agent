@@ -38,8 +38,15 @@ def kit_markdown(case_id: int, deadline, notebook: list[dict], steps: int, tz: t
                  runs: int = 1) -> str:
     name = title(deadline["course"], deadline["item"])
     due, settled = _due(deadline, tz, now)
-    status = "Settled." if settled else "Not settled yet: plan for this date, because early costs nothing."
-    lines = [f"# {name}: your study kit", "", f"**When:** {due}. {status}", ""]
+    if deadline["status"] == "cancelled":
+        when_line = f"**When:** cancelled (it was {due}). This kit is kept in case it comes back."
+    elif not deadline["planning_due_at"]:
+        when_line = "**When:** no date yet. This kit will be updated when one is given."
+    elif settled:
+        when_line = f"**When:** {due}. Settled."
+    else:
+        when_line = f"**When:** {due}. Not settled yet: plan for this date, because early costs nothing."
+    lines = [f"# {name}: your study kit", "", when_line, ""]
     for kind, heading in SECTIONS:
         notes = [note for note in notebook if note["kind"] == kind]
         if not notes:

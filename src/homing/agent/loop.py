@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import zipfile
 import time
 from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable
@@ -160,7 +161,7 @@ class Pipeline:
                 path = stage_attachment(attachment.location, (self.staging or Path(".")) / message.id.replace(":", "_"))
                 filed = self.library.file(path, display_name=name, course=course_from_name(f"{name} {message.text}"),
                                           message_id=message.id)
-            except (GuardBlocked, OSError, ValueError) as error:
+            except (GuardBlocked, OSError, ValueError, KeyError, RuntimeError, zipfile.BadZipFile) as error:
                 self.trace.emit("file_failed", str(error)[:200], message_id=message.id, name=name)
                 continue
             if filed.status != "repeat" and filed.reading is not None and filed.reading.status == "read" \

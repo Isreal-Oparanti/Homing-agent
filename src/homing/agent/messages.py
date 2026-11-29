@@ -204,11 +204,15 @@ def class_line(lesson: dict) -> str:
     )
 
 
-def morning(day: datetime, classes: list[dict], due: list, new_notes: list, tz: tzinfo, now: datetime) -> str:
+def morning(day: datetime, classes: list[dict], due: list, new_notes: list, tz: tzinfo, now: datetime,
+            updates: dict | None = None) -> str:
     lines = [f"☀️ <b>Morning! Here's your {day:%A}, {day.day} {day:%b}</b>", ""]
     if classes:
         lines.append("📚 <b>Classes today</b>")
-        lines += [class_line(c) for c in classes]
+        for lesson in classes:
+            lines.append(class_line(lesson))
+            for update in (updates or {}).get(lesson["course"], []):
+                lines.append(f"   📣 {update.removeprefix('• ')}")
     else:
         lines.append("📚 No classes today. Enjoy the breather 😌")
     lines.append("")
@@ -360,6 +364,9 @@ GREETING = "\n".join([
 ])
 
 STOPPED = "🛑 <b>Stopped.</b> Nothing else runs until <code>homing stop --clear</code>."
+
+BUDGET_STOPPED = ("⛽ <b>I've stopped:</b> this run used its token budget. Start me again with "
+                  "<code>homing run</code>, or raise <code>HOMING_TOKEN_BUDGET</code>.")
 
 
 def status(started: datetime, tz: tzinfo, new_messages: int, sorted_count: int, changes: int, deadlines: int, files: int) -> str:

@@ -33,6 +33,23 @@ from homing.tools.library import Library, course_from_name
 from homing.tools.notify import Notifier
 from homing.verify.policy import GuardBlocked
 
+NOTES_BACKLOG = 10  # at start, notes for at most this many files left un-noted by the last run
+
+
+async def note_taker(queue: asyncio.Queue[int], library: Library, gateway, model: str, trace: Trace) -> None:
+    """New files get checked notes in the background, so polling never waits on the model.
+    One file that breaks the notes step is logged and skipped; it never stops the agent."""
+    while True:
+        material_id = await queue.get()
+        try:
+            await library.take_notes(material_id, gateway, model)
+        except BudgetExceeded:
+            raise
+        except Exception as error:  # noqa: BLE001
+            trace.emit("tool_error", f"notes for file {material_id} failed: {error!r}"[:200], tool="library.notes",
+                       material_id=material_id)
+
+
 class SetupNeeded(Exception):
     pass
 
@@ -77,10 +94,11 @@ async def run_live(
     notes_queue: asyncio.Queue[int] = asyncio.Queue()
 
     async def take_notes() -> None:
-        """New files get checked notes in the background, so polling never waits on the model."""
-        while True:
-            material_id = await notes_queue.get()
-            await library.take_notes(material_id, gateway, settings.model_judge)
+        await note_taker(notes_queue, library, gateway, settings.model_judge, trace)
+
+    # Files read but not yet noted when Homing last stopped get their notes now (the newest few).
+    for row in store.materials_without_notes()[-NOTES_BACKLOG:]:
+        notes_queue.put_nowait(row["id"])
 
     async def on_change(change: Change) -> None:
         await alert_if_needed(change, store, notifier, clock, tz)
@@ -210,8 +228,9 @@ async def run_live(
             decisions=pipeline.decisions,
         )
         if status == "stopped":
+            text = messages.BUDGET_STOPPED if reason.startswith("token budget") else messages.STOPPED
             try:
-                await notifier.send(messages.STOPPED, kind="reply")
+                await notifier.send(text, kind="reply")
             except (httpx.HTTPError, TelegramError):
                 pass
         await gateway.aclose()

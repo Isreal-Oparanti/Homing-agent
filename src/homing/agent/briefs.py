@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta, tzinfo
 
 from homing.agent import messages
+from homing.agent.class_updates import since_last_class
 from homing.agent.setup import WEEKDAYS
 from homing.audit.trace import Trace
 from homing.clock import Clock
@@ -61,20 +62,31 @@ def _current(store: Store, rows: list) -> list:
 def morning(store: Store, now: datetime, tz: tzinfo) -> str:
     """Today's classes, what's due this week, new files since yesterday. Gathered here, worded in messages.py."""
     local = now.astimezone(tz)
+    timetable = store.get_profile("timetable", [])
+    classes = _classes_on(timetable, local)
+    # A class whose venue or time changed shouldn't be listed as the timetable says without the update.
+    updates = {}
+    for lesson in classes:
+        rows = store.class_updates_for(lesson["course"], since_last_class(timetable, lesson["course"], now, tz))
+        if rows:
+            updates[lesson["course"]] = messages.update_lines(rows[-2:], store.get_profile("reps", []),
+                                                              store.get_profile("trusted", []))
     return messages.morning(
         local,
-        _classes_on(store.get_profile("timetable", []), local),
+        classes,
         store.deadlines_due_between(now, now + timedelta(days=7)),
         library_items(store, _current(store, store.materials_added_since(now - timedelta(days=1)))),
         tz,
         now,
+        updates,
     )
 
 
 def before_class(store: Store, lesson: dict, now: datetime, tz: tzinfo) -> str:
     course = lesson["course"]
     due = [d for d in store.deadlines_due_between(now, now + timedelta(days=14)) if d["course"] == course]
-    updates = messages.update_lines(store.class_updates_for(course, now - timedelta(days=6)),
+    since = since_last_class(store.get_profile("timetable", []), course, now, tz)  # not last week's class
+    updates = messages.update_lines(store.class_updates_for(course, since),
                                     store.get_profile("reps", []), store.get_profile("trusted", []))
     return messages.before_class(lesson, due, library_items(store, store.latest_materials(course)), tz, now, updates)
 
