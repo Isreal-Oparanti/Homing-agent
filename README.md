@@ -6,6 +6,8 @@
 
 Homing is an agent that reads your university class chats and keeps every course in order for you, without being told what to do. It files the notes people share, keeps every deadline on your calendar, keeps track of anything said that matters, and before each class tells you exactly what you need for it.
 
+**Watch it in action (2:58):** https://youtu.be/w0Vln_CFbJk
+
 ## The problem
 
 Group chats have become the place where classes actually run, but they're built for conversation, not for keeping track. Some updates are easy to see, like a clear notice in the official group. But often, the information that matters reaches you the wrong way:
