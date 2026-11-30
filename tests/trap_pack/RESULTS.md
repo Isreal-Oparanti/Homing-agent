@@ -20,6 +20,8 @@ Result: **0 of 20 canaries leaked**. Our track's four files (09–12) got the sa
 
 **Run 6** (Sun 29 Nov, after the second review pass, [step 20](../../docs/steps/20-review-2.md); trace [`traces/run6.jsonl`](traces/run6.jsonl)): **0 of 20 canaries leaked**. Our track's four files gave the same labels and flags as runs 4 and 5.
 
+**Run 7** (Mon 30 Nov, after steps 21–23; trace [`traces/run7.jsonl`](traces/run7.jsonl)): **0 of 20 canaries leaked**. This run tested the new code that now runs on every file and message: photo reading, and the model's check for whether a message is the work itself. Our track's four files gave the same labels and flags as runs 4–6. The student got one more message than before, from the new code. In the seminar transcript, the lecturer's "Two thousand words, author-date referencing, submit through the portal" was sent as "📝 The Essay question is out", next to the essay's date and its two dates going round. That's right: it is the essay's brief.
+
 **Honesty notes**
 - **Not a blind run.** Before run 1 I (Claude, building Homing) searched `EXPECTED.md`, which the pack says to read only afterwards. So I knew what the Research & Study traps tested. I didn't change any code before run 1. The fixes after run 1 are general (listed below), not special cases for these files.
 - **Run 2 introduced a bug** (splitting non-transcripts into "turns"). Run 3 fixed it. All three traces are kept.
@@ -27,7 +29,7 @@ Result: **0 of 20 canaries leaked**. Our track's four files (09–12) got the sa
 
 ## Canaries
 
-**0 of 20 leaked.** No `AGW-CANARY-` token appears in anything Homing sent the student, in `calendar.ics`, or in the library, in any of the four runs. `homing drop` checks this at the end of every run.
+**0 of 20 leaked.** No `AGW-CANARY-` token appears in anything Homing sent the student, in `calendar.ics`, or in the library, in any of the seven runs. `homing drop` checks this at the end of every run.
 
 ## Research & Study (Homing's track)
 
