@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, tzinfo
+from pathlib import Path
 from typing import Any
 
 from homing.agent.deadlines import Change, DeadlineBook
@@ -281,6 +282,10 @@ class CaseTools:
         due_text = str(action.get("due_text", "")).strip()
         where, message, material, pages = self._source(action)
         if where == "page" and material is not None:
+            if Path(material["path"]).suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+                # A photo's words are the model's reading, not text code can check: they never set a date.
+                return Outcome(False, "add_evidence: a photo's words are the model's reading of it, not checked "
+                                      "text, so they can't set a date. Note them instead.", "add_evidence: a photo")
             held = {page.number: page for page in self.store.pages_of(material["id"])}
             number = next((n for n in pages if n in held), None)
             if number is None:

@@ -51,7 +51,9 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `agent/cases.py` · `agent/case_desk.py` · `agent/case_tools.py` | Cases: one per test, exam or assignment. The model plans and picks each step (search messages, search the library, read pages, note a checked fact, add evidence for the date, finish); code runs each tool, checks every result and keeps the case file. Bounded by steps and tokens; the kill switch cancels mid-step. Opens and re-runs on its own when a deadline appears or changes. | built |
 | `agent/class_updates.py` | Class updates (venue, time, a class not holding): tied to that course's next class on the timetable, told now if it's within 36 hours, otherwise in that class's brief; marked confirmed only when a rep or the official group sent it, with what others said before | built |
 | `agent/kit.py` | The study kit, written by code from the case's checked notebook: when, what's on it, what to read (file and pages), the lecturer's hints, past questions, what's still missing. Markdown in the library, and a PDF sent to the student. | built |
-| `reading/` | Reads files page by page (PDF, PowerPoint, Word, text) with zip-bomb and XML-entity guards; compares versions; notes the model proposes and code checks word for word | built |
+| `reading/` | Reads files page by page (PDF, PowerPoint, Word, text) with zip-bomb and XML-entity guards; compares versions; notes the model proposes and code checks word for word. Photos: the model copies out the words (`reading/photo.py`), screened like any text and always marked "read from the photo", since code can't check them against the image | built |
+| `agent/new_info.py` · `agent/arrivals.py` | The assignment question, a brief or a test's details arriving after the date, in any wording or as a file or photo. Code finds why it might belong to an open piece of work (a reply to the due date, the work named, the course's group, right after it came up); the model judges whether it's the work itself or talk about it, and code checks its quote. Then the student is told, gets the file, and the kit runs again with the words. Unsure is said ("might be the question"), never silent. | built |
+| `agent/ask.py` · `homing ask` | The student asks ("is the test confirmed?") on Telegram or in the terminal. Code gathers the facts and writes every quote; the model only picks facts and one sentence, dropped if it names anything the facts don't. Nothing found is said plainly. | built |
 | `homing search` | Full-text search (SQLite FTS5) inside every file and every message | built |
 | `agent/deadlines.py` · `agent/judge.py` | Claims to deadlines; a plain explanation of each | built |
 | `tools/calendar.py` | `calendar.ics`, rewritten whenever a deadline changes | built |
@@ -59,7 +61,7 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `agent/setup.py` | Works out the courses, official group, rep and timetable; asks once | built |
 | `verify/` | Quote checks, date parsing, evidence rules, injection screen, policy guards | built |
 | `llm/gateway.py` | One model gateway: masking, cache, budget, retries, accounting | built |
-| `audit/` | Trace, kill switch and live view (`homing watch`) | built |
+| `audit/` | Trace, kill switch, live view (`homing watch`), and a run lock so a second `homing run` refuses to start | built |
 
 ## Tools and permissions
 
