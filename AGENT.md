@@ -12,22 +12,31 @@ Homing watches a student's class group chats and catches every crucial update: v
 
 | | |
 |---|---|
-| **Trigger** | A new message in a connected Telegram group, a new file in the drop folder, or the clock (the morning brief, the evening before each class, Friday). |
-| **Job** | Decide what the message is, update that course's library, deadlines and details, and weigh any disagreement. |
-| **Result** | Files in the course library, an updated calendar file (`.ics`), and a Telegram message to the student. |
+| **Trigger** | A new message or file in a connected Telegram group, a new file in the drop folder, the clock (7:00 every morning, an hour before each class, Friday at 18:00), or a question from the student. |
+| **Job** | Decide what the message is, update that course's library, deadlines and details, and weigh any disagreement. For each test or assignment, run a case that gathers what the student needs, and run it again when the date moves or the work itself arrives. |
+| **Result** | Files in the course library, an updated calendar file (`.ics`), a study kit for each test or assignment (Markdown and PDF), and a Telegram message to the student. |
 
 ## How it's built
 
-```
-inputs                      one record shape                 decisions                    actions
-WhatsApp exports ──┐                                     ┌─ what is it? (Claude) ──┐    ┌─ file the note in the library
-Telegram groups  ──┼──► Message: channel, sender, ───────┤                         ├───►├─ add or mark a deadline
-drop folder      ──┘    time, text, attachments          └─ weigh claims (code     │    └─ send a brief to the student
-(emails, web pages,                                          + Claude) ────────────┘
- PDFs, transcripts)              every step ──► audit trail (traces/<run-id>.jsonl)
+```mermaid
+flowchart TB
+  subgraph IN[Inputs]
+    TG[Telegram groups, live]
+    WA[WhatsApp exports]
+    DF["Drop folder: emails, web pages,<br/>PDFs, notes, transcripts"]
+  end
+  IN --> SC{{"Screen (code)<br/>text aimed at an AI flagged"}}
+  SC --> R["One record shape<br/>Message: channel, sender,<br/>time, text, attachments"]
+  R --> M["Muse Spark proposes<br/>what each message is, with a quote<br/>notes on a shared file<br/>a photo's words<br/>is this the work itself?<br/>the next step in a case<br/>which facts answer a question"]
+  M --> C{{"Code decides<br/>quotes word for word<br/>dates read by code<br/>evidence rules<br/>which tool may run"}}
+  C --> A["Actions (tools/ only)<br/>file into the library<br/>calendar.ics<br/>the study kit<br/>a message to the student"]
+  CK[The clock] --> A
+  C -.-> T[("Audit trail<br/>traces/run-id.jsonl")]
 ```
 
-The loop is ordinary Python. A model is called for the parts that need judgment: what a message is, how two claims compare, and how to word a brief. It's called through any OpenAI-style chat completions endpoint, with JSON-schema output. Code owns the loop for two reasons. The limits in [SAFETY.md](SAFETY.md) are enforced outside the model, and a judge can run the whole thing locally with one key of their own, or with a free local model.
+The loop is ordinary Python. Muse Spark is called only where judgment is needed: what each message is, what a shared file says, what a photo says, whether a new message is the work itself, which step a case takes next, and which facts answer a question. Code does the rest. It reads every date, checks every quote word for word, weighs disagreements by fixed evidence rules, writes every alert, brief and study kit, and is the only part that acts.
+
+The model is called through any OpenAI-style chat completions endpoint, with JSON-schema output. Code owns the loop for two reasons. The limits in [SAFETY.md](SAFETY.md) are enforced outside the model. And a judge can run the whole thing locally with one key of their own, or with no key at all from the recorded model answers (`homing demo --mock`).
 
 The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 
@@ -39,7 +48,7 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 | `sources/whatsapp.py` | Reads WhatsApp exports: Android and iPhone, `.txt`, `.zip` or a folder | built |
 | `stats.py` · `privacy.py` | Counts what's in exports; masks names and numbers | built |
 | `store/` · `config.py` · `clock.py` | SQLite state, settings, the real and fast clocks | built |
-| `sources/replay.py` · `agent/loop.py` | Replays exports through the pipeline in time order; the run with its kill switch | built (storing only) |
+| `sources/replay.py` · `agent/loop.py` | Replays exports through the whole pipeline in time order; the run with its kill switch | built |
 | `sources/telegram.py` · `agent/live.py` | Live group messages and files; `homing run` with `/stop` and `/status` | built |
 | `agent/alerts.py` · `tools/notify.py` | What can't wait; messages only to the student (Telegram, or the terminal for judges) | built |
 | `agent/briefs.py` | Morning, before-class and Friday briefs, on the agent's clock; `/brief` | built |
@@ -79,8 +88,10 @@ The full design is in [docs/01-architecture.md](docs/01-architecture.md).
 ## Models
 
 - Built and tested with Meta's models through `https://api.meta.ai/v1`:
-  - `muse-spark-1.3` sorts every message, weighs disagreements and writes the briefs;
-  - `muse-ember-1.0` was evaluated for sorting. It was 2.7× faster, but it missed 3 of 14 real deadlines, against Spark's 0 ([eval E1](docs/08-testing-evals.md#e1--the-sorter-slice-s2)).
+  - `muse-spark-1.3` does every model job at run time: sorting messages, notes on shared files, reading photos and the timetable screenshot, checking whether a new message is the work itself, planning each case, and picking the facts for an answer;
+  - `muse-ember-1.0` was evaluated for sorting. It was 2.7× faster, but it missed 3 of 14 real deadlines, against Spark's 0, so it failed the pass mark set before the eval ([eval E1](docs/08-testing-evals.md#e1--the-sorter-slice-s2)).
+- No other model is called at run time. Weighing disagreements, alerts, briefs and study kits are code.
+- Every call goes through one gateway, `llm/gateway.py`: names and numbers in the text are masked first, answers are cached, a token budget is enforced, and every call is recorded with its tokens and time.
 - Any OpenAI-style chat completions service works instead. Set `MODEL_BASE_URL`, `MODEL_API_KEY`, `MODEL_SORT` and `MODEL_JUDGE` in `.env`.
 - No fine-tuning.
 

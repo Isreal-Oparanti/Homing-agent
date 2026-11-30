@@ -1,6 +1,6 @@
 # AgentWare 2026 submission details
 name = "Homing"
 track = "Research & Study"
-pitch = "Mute your class groups, miss nothing: Homing reads your course chats, keeps each course's notes and deadlines in order, and briefs you before every class."
+pitch = "Mute your class groups, miss nothing. Homing reads your class chats and shared files, checks every update at its source (who said it, and whether a rep or a document backs it), keeps your deadlines on your calendar, and builds a study kit for each test on its own."
 license = "MIT"
 models = ["muse-spark-1.3"]

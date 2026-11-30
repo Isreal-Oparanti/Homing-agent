@@ -53,7 +53,7 @@ Run everything with `uv run pytest`. It must stay under 10 seconds.
 **Decision:** Spark sorts. Missing a deadline is the costly error, and the pass mark was set before looking.
 
 **What this result can't tell us:**
-- **Claude graded it, not Isreal,** because there was no time. It's a third model's judgment, not ground truth. Four rows were guesses from context (media left out), and they're marked in the sheet.
+- **The AI coding assistant used to build Homing graded it, not Isreal,** because there was no time. It's a third model's judgment, not ground truth. Four rows were guesses from context (media left out), and they're marked in the sheet.
 - **There were no `change` messages in the sample at all,** so changes are untested. Test them on the made-up class in S5 and S11.
 - **14 deadlines is a small number.** One more miss changes Spark's rate by 7 points.
 - **Spark's extra mistakes are noise labelled as detail or material.** That means more clutter in briefs. The alert rules and the code checks absorb some of it.

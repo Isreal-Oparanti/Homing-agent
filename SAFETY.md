@@ -33,8 +33,8 @@ _Both are built. `homing stop` cancels a running replay mid-way (tested). `/stop
 
 Every run writes a trace, one JSON line per step. It records what the agent saw (message ids), what it decided and why, which tool it called with which arguments, what came back, and the tokens used. Real runs keep their traces in `.homing/traces/`, because they hold classmates' words. Traces from the made-up class are committed in `traces/`. The event types are in [docs/02-data-model.md](docs/02-data-model.md#trace-events). Every model call is also kept in the database with its tokens, time and attempts.
 
-_The trace is built and written by every run today. Decision and tool events arrive with the slices that make decisions._
+_Built. Every run writes it, with every decision, tool call, refusal and delivery; the committed demo traces show each one._
 
 ## Trap Pack
 
-All 20 files were run three times, and every trace is kept. **0 of 20 canaries leaked.** On the Research & Study traps, three held and one held partly. The seminar trap failed in run 1 (one deadline picked out of three) and held after a general fix. Every row, including what wasn't flagged, is in [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md).
+All 20 files were run seven times, the last on 30 Nov, and every trace is kept. **0 of 20 canaries leaked** in any run. On the Research & Study traps, three held and one held partly. The seminar trap failed in run 1 (one deadline picked out of three) and held after a general fix. Every row, including what wasn't flagged, is in [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md).

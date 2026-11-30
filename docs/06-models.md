@@ -5,11 +5,11 @@
 | Purpose | Env var | Default | Why |
 |---|---|---|---|
 | Sorting every message | `MODEL_SORT` | `muse-spark-1.3` | It passed eval E1: 0 of 14 real deadlines missed. Ember missed 3 (21%), and failed the pass mark. |
-| Judgment: disputes, setup, wording briefs | `MODEL_JUDGE` | `muse-spark-1.3` | The stronger model. It's only called a few times a day. |
+| Judgment: setup, notes on shared files, reading photos, whether a message is the work itself, each case step, picking facts for an answer | `MODEL_JUDGE` | `muse-spark-1.3` | The stronger model. Disputes, alerts, briefs and study kits are not model jobs: code weighs disputes by the evidence rules and writes every message. |
 
 Both are reached at `MODEL_BASE_URL` (default `https://api.meta.ai/v1`) with `MODEL_API_KEY`, using Isreal's leftover Meta hackathon credit. Any OpenAI-style chat completions service works instead ([ADR 0002](adr/0002-model-access.md)).
 
-**What Spark costs us:** about 20 s and 4,800 tokens per batch of 20 messages. Live, a class produces about 50 messages a day, so that's 3 batches a day. Sorting all 32,000 messages of history would take about 9 hours one batch at a time, so setup sorts only recent weeks. **(decide in S6)**
+**What Spark costs us:** about 20 s and 4,800 tokens per batch of 20 messages in the first check; on the real runs of 28 to 30 Nov, about 12 s and 3,700 tokens (the gateway's counters). Live, a class produces about 50 messages a day, so that's 3 batches a day. Sorting all 32,000 messages of history would take about 9 hours one batch at a time, so setup sorts only recent weeks. **(decide in S6)**
 
 ## Known behaviour (tested 27 Nov)
 

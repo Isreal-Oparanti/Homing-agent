@@ -35,4 +35,4 @@ Only about 1 in 115 messages is a deadline, so 200 random messages would hold ab
 
 > **Principle: an eval is also an audit.** Look at what came back, not only the score.
 
-**Caveat:** Claude graded the sheet, because there was no time for Isreal to. Four rows were judgment calls on media left out of the export, and they're marked in the sheet.
+**Caveat:** the AI coding assistant used to build Homing graded the sheet, because there was no time for Isreal to. Four rows were judgment calls on media left out of the export, and they're marked in the sheet.

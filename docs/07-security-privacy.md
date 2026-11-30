@@ -12,12 +12,12 @@ Homing reads other people's words: classmates who never signed up for it. That s
   - phone and other long numbers become `[number 1]`.
 
   Everything is put back exactly in the model's answer, so quotes still check. Lecturers' names after Dr or Prof are kept on purpose, because who said something is evidence.
-  - **History:** E1 (28 Nov) ran before names-in-text and matric masking existed, so a few of those reached Meta's models and Claude. Fixed in S3 the same day.
+  - **History:** E1 (28 Nov) ran before names-in-text and matric masking existed, so a few of those reached Meta's models and the AI coding assistant used to build Homing. Fixed in S3 the same day.
   - **Still not masked:** a single first name on its own ("Thank you Kemi").
 - **Real traces stay in `.homing/traces/`.** Only traces from the made-up class are committed.
 - **Nothing real goes in the demo video.** The video uses the Telegram test group, where everyone has agreed to take part, and the made-up class.
 - **We respect Advanced Chat Privacy.** If a group has it on, we ask the admin, and if they say no we leave the group alone. No screenshots, no copying messages out.
-- **When Claude reads real messages during development,** they're masked first, and Isreal is told that this sends the text to Anthropic.
+- **When the AI coding assistant used to build Homing (Anthropic's Claude) reads real messages during development,** they're masked first, and Isreal is told that this sends the text to Anthropic. Homing itself never calls it: at run time the only model is Meta's `muse-spark-1.3`.
 
 ## Secrets
 

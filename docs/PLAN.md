@@ -267,7 +267,7 @@ Each layer is finished before the next starts: working on the demo class, with t
 8. **The Meta credit balance is unknown.** Answer: a token budget per case, and the cache.
 9. **A "Telegram bot" first impression** from the README or the video. Answer: [section 8](#8-not-just-a-telegram-bot).
 
-**Bias:** Claude designed and built this with Isreal, and leans optimistic. Before submitting, have a classmate or a fresh session watch the video cold and say what they think Homing does.
+**Bias:** the AI coding assistant that helped Isreal design and build this leans optimistic. Before submitting, have a classmate or a fresh session watch the video cold and say what they think Homing does.
 
 **Best cash odds per hour:** the Near Miss write-up ([section 15](#15-after-submission-the-near-miss-write-up)).
 
@@ -314,7 +314,7 @@ Real near misses we already have, all in the docs and traces:
 | 28 Nov | Re-planned: Isreal has class Monday, so finish and submit by **Sunday 29 Nov, 21:00 Lagos**. Bímpé (a classmate's WhatsApp birthday bot) shows classes accept a bot in the group, but it most likely uses an unofficial client. That's against WhatsApp's terms, so it stays out of the entry. It's evidence for after the hackathon only. |
 | 28 Nov | S6 setup and S7 live Telegram done. Live test on @homing_agent_bot: alerts, /status and /stop all worked. It found a real rule bug: an unbacked later date settled over a weak earlier one. Fixed, so "plan for the earliest date" now always holds unless the rep, the official channel or a document backs the later date. |
 | 28 Nov | S3–S5 done; CP1 met at 10:00 UTC. 45 real days replayed: 3,506 messages sorted, 58 claims, 16 deadlines, about 700k tokens. No real disputes in that window, so the dispute logic is proven only on the made-up story. Grouping fixed after the real data showed four logbook tasks merged into one. |
-| 28 Nov | Eval E1: Spark sorts (0 of 14 deadlines missed); Ember failed the pass mark (3 missed). Claude graded it because there was no time. Both models read the Classboard timetable perfectly. Masking gap found (names in text, matric numbers); it's fixed in S3. |
+| 28 Nov | Eval E1: Spark sorts (0 of 14 deadlines missed); Ember failed the pass mark (3 missed). The coding assistant graded it because there was no time. Both models read the Classboard timetable perfectly. Masking gap found (names in text, matric numbers); it's fixed in S3. |
 | 28 Nov | The class group exported (21,637 messages). The keyword count now shows deadline or change messages in every recent week. When the official group is missing, its news is taken from the announcements group, the rep's posts and relayed messages. The timetable comes from a Classboard screenshot. |
 | 28 Nov | Docs set up in the Homing Python pattern. Architecture fixed ([01](01-architecture.md)). Weekdays corrected: 30 Nov is a Monday. The build slices are in [10](10-build-slices.md). |
 | 28 Nov | S8 briefs and S9 drop folder done, with Trap Pack results committed (0 of 20 canaries leaked). The review pass (step 12) and S10 live view done. Messages rewritten to be short, friendly and bold where it matters (step 14). |
