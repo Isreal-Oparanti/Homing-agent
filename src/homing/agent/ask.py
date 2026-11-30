@@ -148,7 +148,9 @@ async def answer(store: Store, gateway: Gateway | None, model: str, question: st
     if not facts or gateway is None:
         return NOT_FOUND
     masker = Masker()  # classmates' names never reach the model; the reply is unmasked by the gateway
-    for name in {name for fact in facts for name in fact.names}:
+    # In a fixed order: a set's order changes from run to run, so "Person 01" and "Person 02" swapped, the request
+    # changed, and the demo's recorded answer missed (found by a fresh clone, 30 Nov).
+    for name in dict.fromkeys(name for fact in facts for name in fact.names):
         masker.add_name(name)
     listing = "\n".join(f"[{fact.id}] {fact.text}" for fact in facts)
     try:

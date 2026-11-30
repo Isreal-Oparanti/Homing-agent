@@ -90,6 +90,8 @@ uv run homing watch traces/demo-week1.jsonl --once
 uv run homing --home .homing-demo ask "When is the CSC 505 test, and is it confirmed?" --mock
 ```
 
+How we know it works: 56 student journeys, each with the message the student should get written down before it was run, go through the real live path with Telegram and the model faked at the network edge. Run them with `uv run python -m tests.journeys.run` (about 6 minutes). The results, with every message the student got, are in [tests/journeys/SCORECARD.md](tests/journeys/SCORECARD.md).
+
 To use it on your own groups:
 1. Copy `.env.example` to `.env` and set `MODEL_API_KEY`. Any OpenAI-style endpoint works; Homing was built on Meta's `muse-spark-1.3`.
 2. Replay your WhatsApp exports: `uv run homing replay EXPORT… --sort-days 45`.

@@ -1,0 +1,28 @@
+# The README's own steps, on clean Linux and Mac machines, on every push: what a judge does after cloning.
+# No key: the demo and the question run from the recorded model answers (mock mode).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  readme-steps:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - name: uv sync
+        run: uv sync
+      - name: Unit tests
+        run: uv run pytest -q
+      - name: The demo, from the recording (no key)
+        run: uv run homing demo --mock
+      - name: Ask Homing, as the README shows (no key)
+        run: uv run homing --home .homing-demo ask "When is the CSC 505 test, and is it confirmed?" --mock
