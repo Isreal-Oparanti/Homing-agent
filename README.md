@@ -72,7 +72,7 @@ The model makes the judgment calls. Code sets the limits, so no message can argu
 
 ## Run it
 
-You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
+You need Python 3.13 or newer and [uv](https://docs.astral.sh/uv/). If you don't have Python 3.13, `uv sync` installs it for you.
 
 ```
 git clone https://github.com/Isreal-Oparanti/Homing-agent.git homing-agent

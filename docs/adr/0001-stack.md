@@ -6,7 +6,7 @@
 We have about 70 hours, solo. Judges must clone the repo and get it running in under 15 minutes from the README. The student's interface can be Telegram, which they already use. Homing Python used Next.js, FastAPI, a worker and Postgres. That was right for a product with screens, and too much for this one.
 
 ## Decision
-- Python 3.11 or newer, managed with `uv`.
+- Python 3.13 or newer, managed with `uv`. (It said 3.11 until 30 Nov, when CI showed the tests fail on 3.11: everything is built and tested on 3.13.)
 - One process, `homing run`, using asyncio tasks for the sources, the pipeline, the scheduler and the control.
 - Standard-library `sqlite3` for state, with files on disk for the library and `calendar.ics`.
 - `httpx` for the model and Telegram. No web framework and no bot framework.

@@ -12,10 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.13"]
-        include:
-          - os: ubuntu-latest
-            python: "3.11"  # the README promises 3.11 or newer
+        python: ["3.13"]  # the README's version: what Homing is built and tested on
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

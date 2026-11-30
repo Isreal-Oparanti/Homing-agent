@@ -52,7 +52,7 @@ When reading real exports, run Python isolated (`.venv\Scripts\python.exe -I -m 
 
 ## Conventions
 
-- **Python:** 3.11 or newer, type hints everywhere, dataclasses for records, `httpx` for HTTP, standard-library `sqlite3`. No framework.
+- **Python:** 3.13 or newer (the version it's tested on), type hints everywhere, dataclasses for records, `httpx` for HTTP, standard-library `sqlite3`. No framework.
 - **Dependencies:** as few as possible, exact versions in `uv.lock`.
 - **Logging:** no stray `print` outside `cli.py`. Agent activity goes to the trace.
 - **Errors:** `GuardBlocked(reason)` for refusals, `ExportError` for bad inputs. Messages are in plain language.
