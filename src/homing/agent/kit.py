@@ -65,7 +65,9 @@ def kit_markdown(case_id: int, deadline, notebook: list[dict], steps: int, tz: t
     if elsewhere or missing:
         lines += ["## Not in your library yet", ""]
         for note in elsewhere:
-            lines.append(f"- **{note['text']}**, shared by {note['label']}. Forward it to me and I'll read it.")
+            # No promise the code doesn't keep: files sent to the bot privately aren't read, so don't say "forward it".
+            lines.append(f"- **{note['text']}**, shared by {note['label']}. I don't have the file itself, so ask "
+                         "them for it.")
         for note in missing:
             lines.append(f"- {note['text']} (I searched every group and every file)")
         lines.append("")
@@ -73,7 +75,10 @@ def kit_markdown(case_id: int, deadline, notebook: list[dict], steps: int, tz: t
     lines += [
         "---",
         f"Put together by Homing on {now.astimezone(tz):%a %d %b %Y} in {steps} steps{over}. Every quote above "
-        "was checked word for word against the message or page it came from. "
+        "was checked word for word against the message or page it came from"
+        + (", except the words marked \"read from the photo\": those are the model's reading of a photo, which code "
+           "can't check, so look at the photo itself. " if any("read from the photo" in str(n.get("label", ""))
+                                                               for n in notebook) else ". ")
         + ("The lines under \"Not in your library yet\" are what Homing searched for and didn't find. "
            if elsewhere or missing else "")
         + f"How it was found: `homing case show {case_id}`.",

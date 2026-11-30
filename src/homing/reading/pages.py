@@ -43,7 +43,7 @@ _REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 NOT_READ = {
-    (".png", ".jpg", ".jpeg", ".webp"): "photos aren't read yet",
+    (".png", ".jpg", ".jpeg", ".webp"): "a photo: the model reads its words next, in a run with a model",
     (".doc",): "old Word format; save it as .docx and send it again",
     (".ppt", ".pps"): "old PowerPoint format; save it as .pptx and send it again",
     (".xls", ".xlsx", ".ods", ".csv"): "spreadsheets aren't read yet",

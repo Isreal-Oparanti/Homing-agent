@@ -141,7 +141,8 @@ def test_a_case_plans_checks_and_writes_the_kit(tmp_path):
     assert "**When:** Thu 3 Dec, 10am. Settled." in kit
     assert '- "chapters 1 to 4" (Ada (rep), Class of Weirdos, Mon 23 Nov)' in kit
     assert "- **Process scheduling**: CSC505 Week 3 slides.pdf, pages 1–2" in kit
-    assert "**Ch4 notes.pdf**, shared by Kemi, Class of Weirdos, Wed 25 Nov. Forward it to me" in kit
+    assert "**Ch4 notes.pdf**, shared by Kemi, Class of Weirdos, Wed 25 Nov. I don't have the file itself" in kit
+    assert "Forward it" not in kit  # the bot doesn't read files sent to it privately: no promise the code can't keep
     assert "Past questions for CSC 505 (I searched every group and every file)" in kit
     assert "cancelled" not in kit
     pdf = read_pages(tmp_path / "library" / "CSC 505" / "kits" / "CSC 505 Test kit.pdf")

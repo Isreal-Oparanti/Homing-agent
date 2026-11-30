@@ -23,7 +23,7 @@ _SHOWN = {
     "guard_blocked", "delivery", "delivery_failed", "brief_skipped", "student_command",
     "claim_unmatched", "file_failed", "source_error", "setup", "model_call",
     "tool_error", "case_opened", "case_started", "case_plan", "case_step", "case_ready", "case_blocked",
-    "case_stopped", "class_update", "rerouted",
+    "case_stopped", "class_update", "rerouted", "new_work", "student_question", "ask",
 }
 _LABEL = {
     "run_started": "START", "run_finished": "DONE", "run_stopped": "STOPPED", "run_failed": "FAILED",
@@ -34,7 +34,8 @@ _LABEL = {
     "setup": "SETUP", "model_call": "MODEL", "message_seen": "MESSAGE",
     "tool_error": "REFUSED", "case_opened": "CASE", "case_started": "CASE", "case_plan": "PLAN",
     "case_step": "THINK", "case_ready": "READY", "case_blocked": "STUCK", "case_stopped": "STOPPED",
-    "class_update": "CLASS", "rerouted": "REROUTED",
+    "class_update": "CLASS", "rerouted": "REROUTED", "new_work": "NEW INFO", "student_question": "QUESTION",
+    "ask": "ANSWER",
 }
 ENDS = {"run_finished", "run_stopped", "run_failed"}
 

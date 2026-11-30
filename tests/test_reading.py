@@ -122,7 +122,8 @@ def test_hostile_and_unsupported_files_are_reported_not_read(tmp_path):
     broken.write_bytes(b"%PDF-1.4 not really")
     assert read_pages(broken).status == "unreadable"
     (tmp_path / "photo.jpg").write_bytes(b"\xff\xd8")
-    assert read_pages(tmp_path / "photo.jpg").reason == "photos aren't read yet"
+    # The file reader can't read a photo; the model does, in a run (reading/photo.py, arrivals.py).
+    assert read_pages(tmp_path / "photo.jpg").reason == "a photo: the model reads its words next, in a run with a model"
     (tmp_path / "old.doc").write_bytes(b"x")
     assert "save it as .docx" in read_pages(tmp_path / "old.doc").reason
 

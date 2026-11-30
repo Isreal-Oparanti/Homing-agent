@@ -194,8 +194,8 @@ class CaseRunner:
         # those make a kit. Only a notebook with nothing checked in it is "stuck".
         if ended in ("finish", "steps", "tokens", "give_up") and found:
             before = _kit_body(self.store.case(case_id)["kit_path"])
-            md_path, pdf_path = write_kit(self.library_root, case_id, deadline, notebook, steps, self.tz,
-                                          self.clock.now(), run)
+            md_path, pdf_path = write_kit(self.library_root, case_id, deadline, self._for_kit(notebook), steps,
+                                          self.tz, self.clock.now(), run)
             status = "ready"
             self.store.update_case(case_id, self.clock.now(), status=status, plan=plan, notebook=notebook,
                                    kit_path=str(md_path), reason=reason, tokens=tokens)
@@ -225,6 +225,25 @@ class CaseRunner:
             if not arrived and not any(_undated(sent) == _undated(text) for sent in self.store.delivery_texts()):
                 await self.notifier.send(text, kind="kit")
         return CaseResult(case_id, status, len(history), tokens, None, reason)
+
+    def _for_kit(self, notebook: list[dict]) -> list[dict]:
+        """What goes in the kit. A class update's venue ("tomorrow is in Lab 4") is about a class session, not
+        where this work is due: the demo's CPE 517 kit said "Where: tomorrow is in Lab 4" for an assignment due
+        Thursday. The notebook keeps it (it's what the planner saw); the kit leaves it out."""
+        def class_venue(note: dict) -> bool:
+            source = note.get("source") or {}
+            outcome = self.store.message_outcome(source["message_id"]) if source.get("message_id") else None
+            return note["kind"] == "venue" and outcome is not None and outcome["kind"] == "class_update"
+
+        def honest(note: dict) -> dict:
+            # Any quote from a photo is the model's reading of it, however the planner reached it: say so.
+            material_id = (note.get("source") or {}).get("material_id")
+            material = self.store.material(material_id) if material_id else None
+            if material is not None and Path(material["path"]).suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+                return {**note, "label": f"{material['display_name']}, read from the photo"}
+            return note
+
+        return [honest(note) for note in notebook if not class_venue(note)]
 
     def _due(self, deadline) -> str:
         if not deadline["planning_due_at"]:
